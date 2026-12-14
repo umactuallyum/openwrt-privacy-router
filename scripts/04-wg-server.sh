@@ -8,7 +8,9 @@
 # never completes (works on home Wi-Fi, fails on cellular). The fix is an ip rule
 # that sends packets with UDP *source* port $WG_PORT out the real WAN. It sits at
 # priority 100, outside pbr's range, so pbr restarts can't delete it, and it
-# re-applies on every WAN ifup and every 2 minutes from cron.
+# re-applies on every WAN ifup and every 2 minutes from cron. A second rule
+# (priority 99) keeps replies to LAN clients on the LAN, so the same phone
+# profile also works at home on Wi-Fi (needed for an always-on tunnel).
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/common.sh"
 
@@ -16,7 +18,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 WG_PORT="51821"                 # 51820 is often used by the VPN client already
 WG_NET="192.168.40"             # server = .1, phone = .2
 PEER_NAME="phone"
-LAN_ACCESS="0"                  # 0 = phone reaches router admin only (least privilege); 1 = whole Main LAN
+ISOLATE="1"                     # 1 = phone gets internet via VPN + DNS only (like Guest); 0 = also router admin + Main LAN
 # --------------------------------------------
 
 say "Packages"
@@ -53,14 +55,20 @@ uci set network.@wireguard_vpnserver[-1].preshared_key="$(cat $PEER_NAME.psk)"
 uci add_list network.@wireguard_vpnserver[-1].allowed_ips="$WG_NET.2/32"
 uci commit network
 
-say "Firewall zone 'remote' (like Main LAN; internet only via VPN)"
+say "Firewall zone 'remote' (internet only via VPN)"
 uci set firewall.z_remote=zone
 uci set firewall.z_remote.name='remote'
 uci set firewall.z_remote.network='vpnserver'
-uci set firewall.z_remote.input='ACCEPT'
+[ "$ISOLATE" = 1 ] && uci set firewall.z_remote.input='REJECT' || uci set firewall.z_remote.input='ACCEPT'
 uci set firewall.z_remote.output='ACCEPT'
 uci set firewall.z_remote.forward='REJECT'
-[ "$LAN_ACCESS" = 1 ] && add_fwd remote lan || del_fwd remote lan
+[ "$ISOLATE" = 1 ] && del_fwd remote lan || add_fwd remote lan
+uci set firewall.r_remote_dns=rule
+uci set firewall.r_remote_dns.name='remote-DNS'
+uci set firewall.r_remote_dns.src='remote'
+uci set firewall.r_remote_dns.dest_port='53'
+uci set firewall.r_remote_dns.proto='tcp udp'
+uci set firewall.r_remote_dns.target='ACCEPT'
 add_fwd remote vpn
 uci set firewall.r_wg_server=rule
 uci set firewall.r_wg_server.name='Allow-WG-Server'

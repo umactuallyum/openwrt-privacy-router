@@ -23,7 +23,7 @@ Script: [`scripts/07-harden.sh`](../scripts/07-harden.sh)
    - Never paste keys, tokens or QR codes into chats, issues or screenshots.
 6. **Know your devices.** Check `cat /tmp/dhcp.leases` now and then. Main LAN has no client isolation, so anything on it can see other devices' plain DNS on the wire.
 7. **Phone tunnel = home access.** Keep a screen lock on the phone. If it's lost, delete its peer (see [04](04-phone-vpn-home.md)).
-8. **Optional:** don't announce the router OS to your ISP. `uci set network.wan.hostname='*'` stops it sending the "OpenWrt" DHCP hostname (it applies on the next WAN restart).
+8. `07-harden.sh` stops the router announcing "OpenWrt" as its DHCP hostname to your ISP (`network.wan.hostname='*'`).
 
 ## Monitoring (scripts/08-monitoring.sh)
 

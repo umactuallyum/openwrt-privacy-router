@@ -33,7 +33,7 @@ Everything here was built and tested on a real router: a MediaTek MT7621 with 12
 | Guest (client isolation) | 192.168.10.0/24 | VPN | Yes | Internet only |
 | IoT (client isolation) | 192.168.20.0/24 | Home ISP | n/a | Internet only |
 | TV | 192.168.30.0/24 | Home ISP | n/a | Internet only |
-| Phone tunnel (WireGuard server) | 192.168.40.0/24 | VPN | Yes | Router admin (optionally Main LAN) |
+| Phone tunnel (WireGuard server) | 192.168.40.0/24 | VPN | Yes | Internet only, like Guest (optional: admin + Main LAN) |
 
 ## Requirements
 
@@ -63,6 +63,7 @@ sh 05-phone-qr.sh          # Shows the phone config as a QR code (run in YOUR te
 sh 06-ddns-duckdns.sh      # Keeps a DuckDNS name pointed at your home IP
 sh 07-harden.sh            # SSH key-only, Wi-Fi PMF, cleanup
 sh 08-monitoring.sh        # Persistent security log: new devices, auth failures, low RAM, VPN restarts
+sh 09-ios-always-on-profile.sh  # iPhone: always-on, all-traffic tunnel incl. Wi-Fi Calling
 sh audit.sh                # Read-only check of everything above
 ```
 

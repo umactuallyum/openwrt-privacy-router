@@ -35,3 +35,13 @@ An apostrophe inside a `ssh router '...'` command (even in a comment) ends the q
 
 ### Streaming app on the TV says "VPN detected"
 Confirm the TV is on the TV network and that the pbr policy exists (`/etc/init.d/pbr status`). From the TV network, ifconfig.me should show your home IP.
+
+### Phone tunnel works on cellular but not on home Wi-Fi
+The WAN reply rule (priority 100) also caught replies to the phone's LAN address and sent them out the WAN. Add the LAN exception, which the current `99-wgserver-wan` already does:
+`ip rule add pref 99 to 192.168.0.0/16 ipproto udp sport 51821 lookup main`
+
+### All networks blip for ~5 s when the VPN reconnects
+pbr briefly pauses forwarding while it rebuilds routing tables on every interface change, IoT and TV included. That's expected.
+
+### Image Builder / ASU fails with `openwrt:section (no such package)`
+That's an upstream packaging issue in the release's package indexes, not your package list (it affects stock builds too). Wait for a fixed point release, and don't flash a stock image and plan to `apk add` afterwards, because the same index problem can leave you without WireGuard or pbr, and therefore without internet behind the kill switch.

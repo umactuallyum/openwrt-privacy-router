@@ -1,7 +1,8 @@
 #!/bin/sh
 # Route WireGuard server (udp sport 51821) replies out the real WAN from the
 # first route lookup, so the source address is the WAN IP, not NordVPN.
-# Priority 100 sits outside the pbr range, so pbr restarts do not remove it.
+# Pref 99 keeps replies to local clients (phone on home Wi-Fi) on the LAN.
+# Priority 99/100 sit outside the pbr range, so pbr restarts do not remove them.
 # Also run from cron every 2 min to self-heal.
 [ -z "$ACTION" ] || [ "$ACTION" = ifup ] || [ "$ACTION" = ifupdate ] || exit 0
 [ -z "$INTERFACE" ] || [ "$INTERFACE" = wan ] || exit 0
@@ -9,5 +10,6 @@ GW=$(ubus call network.interface.wan status | jsonfilter -e '@.route[@.target="0
 [ -n "$GW" ] || exit 0
 ip route show table 151 | grep -q "default via $GW dev wan" || ip route replace default via "$GW" dev wan table 151
 ip rule del pref 29990 2>/dev/null
+ip rule show pref 99 | grep -q "sport 51821" || ip rule add pref 99 to 192.168.0.0/16 ipproto udp sport 51821 lookup main
 ip rule show pref 100 | grep -q "sport 51821" || ip rule add pref 100 ipproto udp sport 51821 lookup 151
 exit 0

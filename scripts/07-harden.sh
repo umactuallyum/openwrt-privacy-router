@@ -31,8 +31,12 @@ uci commit uhttpd
 say "Disable UPnP if present (no automatic port openings)"
 [ -x /etc/init.d/miniupnpd ] && { /etc/init.d/miniupnpd stop; /etc/init.d/miniupnpd disable; } || echo "UPnP not installed - good."
 
+say "Don't announce the router OS to the ISP (no DHCP hostname)"
+uci set network.wan.hostname='*'; uci commit network
+
 say "Restart SSH (this session may drop; reconnect with your key)"
 ( sleep 2; /etc/init.d/dropbear restart ) >/dev/null 2>&1 </dev/null &
+echo "The WAN hostname change applies on the next WAN reconnect (or now: ifup wan)."
 echo "Also do by hand:"
 echo " - Wi-Fi passwords of 16+ random characters, especially on IoT/TV (they use your real IP)"
 echo " - Delete old backups that hold secrets: ls /root"
