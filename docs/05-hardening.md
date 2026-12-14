@@ -39,3 +39,7 @@ Small routers have no room for an IDS or SIEM agent, and the default log is a 12
 Better still, send logs to an always-on host: `uci set system.@system[0].log_ip=<host>`.
 
 **banIP** isn't enabled here: its feeds use too much RAM on 128 MB devices, and with SSH key-only and the admin UI LAN-only, brute force isn't a realistic path.
+
+## Wi-Fi names
+
+Add `_nomap` to the end of every SSID (e.g. `Home_nomap`). Google excludes those access points from its location database. Unique network names otherwise get mapped to your street address by public Wi-Fi databases.

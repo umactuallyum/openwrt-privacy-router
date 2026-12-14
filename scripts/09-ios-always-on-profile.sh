@@ -10,6 +10,8 @@
 # Creates a NEW peer (fresh keys) and publishes the profile once on the router's web
 # server, LAN-only, at a random URL. Download it on the phone over HOME Wi-Fi with the
 # tunnel OFF, install it (Settings -> Profile Downloaded), then delete the file.
+# Don't edit the tunnel inside the WireGuard app afterwards: that can rewrite the
+# profile's settings (observed: Wi-Fi Calling then bypassed the tunnel).
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/common.sh"
 # ---------------- EDIT THESE ----------------
@@ -17,6 +19,7 @@ ENDPOINT="yourname.duckdns.org"
 WG_PORT="51821"
 PEER_NAME="iphone"
 PEER_IP="192.168.40.3"
+HOME_SSID=""          # optional: tunnel turns OFF on this Wi-Fi (your home network; it's already behind the VPN)
 # --------------------------------------------
 umask 077; cd /root/wg-server
 wg genkey | tee $PEER_NAME.key | wg pubkey > $PEER_NAME.pub; wg genpsk > $PEER_NAME.psk
@@ -38,6 +41,8 @@ PresharedKey = $(cat $PEER_NAME.psk)
 Endpoint = $ENDPOINT:$WG_PORT
 AllowedIPs = 0.0.0.0/0, ::/0
 PersistentKeepalive = 25"
+RULE_HOME=""
+[ -n "$HOME_SSID" ] && RULE_HOME="<dict><key>Action</key><string>Disconnect</string><key>InterfaceTypeMatch</key><string>WiFi</string><key>SSIDMatch</key><array><string>$HOME_SSID</string></array></dict>"
 U1=$(tr a-z A-Z < /proc/sys/kernel/random/uuid); U2=$(tr a-z A-Z < /proc/sys/kernel/random/uuid)
 TOKEN=$(head -c 12 /dev/urandom | md5sum | cut -c1-20)
 OUT=/www/home-vpn-$TOKEN.mobileconfig
@@ -64,7 +69,7 @@ cat > $OUT <<EOP
       <key>RemoteAddress</key><string>$ENDPOINT:$WG_PORT</string>
       <key>AuthenticationMethod</key><string>Password</string>
       <key>OnDemandEnabled</key><integer>1</integer>
-      <key>OnDemandRules</key><array><dict><key>Action</key><string>Connect</string></dict></array>
+      <key>OnDemandRules</key><array>$RULE_HOME<dict><key>Action</key><string>Connect</string></dict></array>
       <key>IncludeAllNetworks</key><true/>
       <key>ExcludeLocalNetworks</key><false/>
       <key>ExcludeCellularServices</key><false/>
