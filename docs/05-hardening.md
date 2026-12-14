@@ -1,0 +1,26 @@
+# 05 – Hardening
+
+Script: [`scripts/07-harden.sh`](../scripts/07-harden.sh)
+
+| Item | Setting | Why |
+|---|---|---|
+| SSH | key only (`PasswordAuth off`, `RootPasswordAuth off`), listen on `lan` only | No password guessing; not reachable from Guest/IoT/TV/internet |
+| Web UI | HTTPS redirect, `rfc1918_filter`; firewall only allows it from lan/remote | Admin page never exposed |
+| Wi-Fi PMF | `ieee80211w=1` (optional) on WPA2/WPA3-mixed, `2` (required) on WPA3-only | Stops forged deauth/disassoc frames |
+| UPnP | not installed / disabled | No device can open ports on your router |
+| Internet-facing | only DHCP client and the WireGuard UDP port | WireGuard stays silent to anything without a valid key, so scans see nothing |
+
+## Do these by hand
+
+1. **Add your SSH key before disabling passwords.** LuCI → System → Administration → SSH-Keys. Keep the private key on one trusted machine.
+   - If SSH doesn't come back after the script restarts dropbear, use LuCI → System → Startup → dropbear → Start.
+2. **Wi-Fi passwords:** 16+ random characters on every network, *especially* IoT and TV, because they use your real IP. A 10-character WPA2 password can be cracked offline from one captured handshake.
+3. **WPA3-only** (`sae`, PMF required) on networks where every device supports it.
+4. **Stable firmware.** SNAPSHOT builds are development builds without a security-update stream. Use the latest stable release, and check for updates monthly (Attended Sysupgrade in LuCI keeps your packages).
+5. **Secrets hygiene.** These all contain your VPN private key, Wi-Fi passwords and/or DuckDNS token:
+   - `/etc/config/*` backups, `sysupgrade -b` archives, and the "Generate archive" download in LuCI.
+   - Keep them encrypted off-router and delete old copies in `/root`.
+   - Never paste keys, tokens or QR codes into chats, issues or screenshots.
+6. **Know your devices.** Check `cat /tmp/dhcp.leases` now and then. Main LAN has no client isolation, so anything on it can see other devices' plain DNS on the wire.
+7. **Phone tunnel = home access.** Keep a screen lock on the phone. If it's lost, delete its peer (see [04](04-phone-vpn-home.md)).
+8. **Optional:** don't announce the router OS to your ISP. `uci set network.wan.hostname='*'` stops it sending the "OpenWrt" DHCP hostname (it applies on the next WAN restart).
