@@ -54,7 +54,13 @@ googlesyndication.com
 adservice.google.com
 googletagservices.com
 use-application-dns.net
+imasdk.googleapis.com      # Google IMA video-ad SDK (may break some embedded video players)
+c.amazon-adsystem.com      # Amazon header-bidding (apstag.js)
 ```
+
+**Can I block `ads.js` / `pagead.js`?** Not at the router. Those are URL *paths*; with HTTPS the router only sees the domain (DNS + SNI), never the path. Blocking paths would need TLS interception (a MITM CA on every device), which weakens security. Instead:
+- Block the domains that serve them. `pagead2.googlesyndication.com`, `securepubads.g.doubleclick.net`, `googletagservices.com`, `imasdk.googleapis.com` etc. are all blocked by the lists above.
+- For first-party scripts (a site hosting its own `/ads.js`), use a browser content blocker such as **uBlock Origin** (Firefox, Chromium) or a Safari content blocker on iOS. Path rules like `||*/ads.js` and `/pagead.js` are in its default lists.
 
 HaGeZi Pro **intentionally allows** `doubleclick.net` and `googleadservices.com`, because blocking them breaks clicks on "Sponsored" Google results and some shopping and coupon links. We block them anyway. If a link breaks, long-press it and copy the real URL, or remove the line.
 
