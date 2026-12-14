@@ -16,6 +16,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 WG_PORT="51821"                 # 51820 is often used by the VPN client already
 WG_NET="192.168.40"             # server = .1, phone = .2
 PEER_NAME="phone"
+LAN_ACCESS="0"                  # 0 = phone reaches router admin only (least privilege); 1 = whole Main LAN
 # --------------------------------------------
 
 say "Packages"
@@ -59,7 +60,7 @@ uci set firewall.z_remote.network='vpnserver'
 uci set firewall.z_remote.input='ACCEPT'
 uci set firewall.z_remote.output='ACCEPT'
 uci set firewall.z_remote.forward='REJECT'
-add_fwd remote lan
+[ "$LAN_ACCESS" = 1 ] && add_fwd remote lan || del_fwd remote lan
 add_fwd remote vpn
 uci set firewall.r_wg_server=rule
 uci set firewall.r_wg_server.name='Allow-WG-Server'

@@ -24,3 +24,18 @@ Script: [`scripts/07-harden.sh`](../scripts/07-harden.sh)
 6. **Know your devices.** Check `cat /tmp/dhcp.leases` now and then. Main LAN has no client isolation, so anything on it can see other devices' plain DNS on the wire.
 7. **Phone tunnel = home access.** Keep a screen lock on the phone. If it's lost, delete its peer (see [04](04-phone-vpn-home.md)).
 8. **Optional:** don't announce the router OS to your ISP. `uci set network.wan.hostname='*'` stops it sending the "OpenWrt" DHCP hostname (it applies on the next WAN restart).
+
+## Monitoring (scripts/08-monitoring.sh)
+
+Small routers have no room for an IDS or SIEM agent, and the default log is a 128 KB RAM buffer that's lost on reboot. `sec-monitor` runs every 5 minutes and appends a few high-value events to `/root/security.log` (flash, capped at 64 KB, kept across upgrades):
+
+| Event | Why it matters |
+|---|---|
+| `NEW DEVICE mac=… ip=… net=…` | Unknown device joined a network (asset inventory, cracked Wi-Fi password) |
+| `AUTH FAILURE` | SSH/LuCI login attempts |
+| `LOW MEMORY` | Blocklist/dnsmasq near out-of-memory, which would take DNS down for everyone |
+| `VPN tunnel stale, restarted` | Tunnel instability (kill switch engaged) |
+
+Better still, send logs to an always-on host: `uci set system.@system[0].log_ip=<host>`.
+
+**banIP** isn't enabled here: its feeds use too much RAM on 128 MB devices, and with SSH key-only and the admin UI LAN-only, brute force isn't a realistic path.

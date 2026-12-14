@@ -1,0 +1,6 @@
+#!/bin/sh
+# Low-volume persistent security event log on flash, capped at 64 KB.
+F=/root/security.log
+if [ -f "$F" ] && [ "$(wc -c < "$F")" -gt 65536 ]; then tail -c 32768 "$F" > "$F.tmp" && mv "$F.tmp" "$F"; fi
+echo "$(date '+%F %T') $*" >> "$F"
+logger -t security "$*"
