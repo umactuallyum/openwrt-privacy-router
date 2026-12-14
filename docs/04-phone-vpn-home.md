@@ -2,7 +2,7 @@
 
 Scripts: [`04-wg-server.sh`](../scripts/04-wg-server.sh), [`05-phone-qr.sh`](../scripts/05-phone-qr.sh), [`06-ddns-duckdns.sh`](../scripts/06-ddns-duckdns.sh)
 
-With the WireGuard app on, your phone acts as if it's at home wherever it is. It can reach the router and Main LAN, its DNS goes through the ad blocker, and its internet leaves through the home VPN with the kill switch.
+With the WireGuard app on, your phone acts as if it's at home wherever it is. It can reach the router's admin page (and the whole Main LAN if you set `LAN_ACCESS=1`), its DNS goes through the ad blocker, and its internet leaves through the home VPN with the kill switch.
 
 ```
 phone (cellular/hotel Wi-Fi) ══ WireGuard :51821 ══► router (192.168.40.1) ──► Main LAN
