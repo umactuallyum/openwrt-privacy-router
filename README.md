@@ -79,6 +79,7 @@ Run single steps any time: `./deploy.sh 03`, and do a dry run with `./deploy.sh 
 | 07 | `07-harden.sh` | SSH key-only, Wi-Fi PMF, no DHCP hostname to ISP, no UPnP |
 | 08 | `08-monitoring.sh` | Persistent security log: new devices, auth failures, OOM, VPN restarts |
 | 09 | `09-ios-always-on-profile.sh` | iPhone profile: always-on, all traffic, optional home-Wi-Fi exception |
+| 10 | `10-wifi-no-admin.sh` | No Wi-Fi device (any network, including Main) can reach the router's admin: LuCI, SSH, ping. Only DHCP/DNS/WireGuard. **Run from a wired PC.** |
 | – | `audit.sh` | Read-only report of everything above |
 
 **Before step 07**, add your SSH public key (LuCI → System → Administration → SSH-Keys), or you'll lock yourself out of SSH. LuCI still works with the password.

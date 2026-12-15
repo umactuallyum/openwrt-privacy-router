@@ -43,3 +43,15 @@ Better still, send logs to an always-on host: `uci set system.@system[0].log_ip=
 ## Wi-Fi names
 
 Add `_nomap` to the end of every SSID (e.g. `Home_nomap`). Google excludes those access points from its location database. Unique network names otherwise get mapped to your street address by public Wi-Fi databases.
+
+## Wi-Fi can't reach the router (scripts/10-wifi-no-admin.sh)
+
+Guest, IoT, TV and the phone tunnel are already limited to DNS/DHCP by their zones. Main Wi-Fi shares `br-lan` with the Ethernet ports, though, so by default a laptop or a compromised phone on Main Wi-Fi can open LuCI and SSH. Step 10 closes that gap. Afterwards, **only wired devices can manage the router**.
+
+- A `bridge`-family nftables hook (`/usr/share/nftables.d/ruleset-post/40-wifi-tag.nft`) sees the real ingress port (`phy0-ap0`, ...) and sets mark bit `0x01000000`. pbr uses `0x00ff0000`, so the two don't collide.
+- fw4's input chain (`chain-pre/input/40-wifi-no-admin.nft`) accepts marked traffic only for DHCP (67), DNS (53) and the WireGuard port, and rejects everything else. Forwarded internet traffic isn't affected.
+- This needs `kmod-nft-bridge`, which the script installs. Add it to your package list when you build new firmware.
+- nftables only allows `*` at the **end** of an interface name: `"phy*-ap*"` silently matches nothing. The script writes one line per radio.
+- The script refuses to run if your SSH session comes from a Wi-Fi client.
+- Check it: from a phone on Wi-Fi, `http://192.168.1.1` must fail while websites still load. The counter on the `wifi: no router access` rule (`nft list chain inet fw4 input`) goes up.
+- Undo: `rm /usr/share/nftables.d/ruleset-post/40-wifi-tag.nft /usr/share/nftables.d/chain-pre/input/40-wifi-no-admin.nft && fw4 reload`
