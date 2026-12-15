@@ -1,0 +1,7 @@
+#!/bin/sh
+# Keep DNS, Wi-Fi, networking and SSH alive under memory pressure: the OOM killer
+# then picks a bulk job (e.g. a banIP or adblock reload) instead. Run from cron.
+for n in dnsmasq hostapd wpa_supplicant netifd dropbear ubusd odhcpd; do
+	for p in $(pidof $n); do echo -900 > /proc/$p/oom_score_adj 2>/dev/null; done
+done
+true

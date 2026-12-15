@@ -19,6 +19,12 @@ for s in $(uci show wireless | grep "=wifi-iface$" | cut -d= -f1); do
 	esac
 	echo "$(uci -q get $s.ssid): $(uci -q get $s.encryption) pmf=$(uci -q get $s.ieee80211w)"
 done
+# remove unused open (encryption=none) Wi-Fi configs so they can't be re-enabled by accident
+for s in $(uci show wireless | grep "=wifi-iface$" | cut -d= -f1); do
+	if [ "$(uci -q get "$s.encryption")" = none ] && [ "$(uci -q get "$s.disabled")" = 1 ]; then
+		echo "removing disabled open SSID '$(uci -q get "$s.ssid")'"; uci delete "$s"
+	fi
+done
 uci commit wireless
 wifi reload
 

@@ -25,4 +25,14 @@ if [ "$avail" -lt 512 ]; then
 	[ -f /tmp/sec-lowmem ] || { /usr/sbin/seclog "LOW MEMORY: MemAvailable=${avail}kB"; touch /tmp/sec-lowmem; }
 elif [ "$avail" -gt 2048 ]; then rm -f /tmp/sec-lowmem; fi
 dmesg 2>/dev/null | grep -i "killed process" | while read -r l; do grep -qxF "$l" /tmp/sec-oom-seen 2>/dev/null || { echo "$l" >> /tmp/sec-oom-seen; /usr/sbin/seclog "OOM KILL: $l"; }; done
+
+# banIP: a device tried to reach a known C2 / hijacked / compromised address   SI-4 / IR-4
+logread 2>/dev/null | grep "banIP/outbound/" | while read -r l; do
+	key=$(echo "$l" | sed -n "s/.*\(SRC=[^ ]*\) \(DST=[^ ]*\).*/\1 \2/p")
+	feed=$(echo "$l" | sed -n "s|.*banIP/outbound/[a-z]*/\([^:]*\):.*|\1|p")
+	ts=$(echo "$l" | cut -c1-24)
+	grep -qxF "$ts $key" /tmp/sec-threat-seen 2>/dev/null && continue
+	echo "$ts $key" >> /tmp/sec-threat-seen
+	/usr/sbin/seclog "THREAT BLOCKED (outbound, $feed): $key"
+done
 exit 0

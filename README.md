@@ -56,7 +56,7 @@ From a Linux, macOS or WSL computer **plugged into an Ethernet port** (after ste
 git clone https://github.com/<you>/openwrt-privacy-router.git && cd openwrt-privacy-router
 cp settings.example.env settings.env && nano settings.env   # VPN keys, Wi-Fi names/passwords, DuckDNS
 ./deploy.sh audit        # read-only: shows the router's current state, changes nothing
-./deploy.sh all          # backup + steps 01 02 03 04 06 07 08 10
+./deploy.sh all          # backup + steps 01 02 03 04 06 07 08 10 11
 ```
 
 Then, for the phone:
@@ -83,6 +83,7 @@ Run single steps any time: `./deploy.sh 03`, and do a dry run with `./deploy.sh 
 | 08 | `08-monitoring.sh` | Persistent security log: new devices, auth failures, OOM, VPN restarts |
 | 09 | `09-ios-always-on-profile.sh` | iPhone profile: always-on, all traffic, optional home-Wi-Fi exception |
 | 10 | `10-wifi-no-admin.sh` | No Wi-Fi device (any network, including Main) can reach the router's admin: LuCI, SSH, ping. Only DHCP/DNS/WireGuard. **Run from a wired PC.** |
+| 11 | `11-lockdown.sh` | Ingress/egress lockdown: admin from one workstation only, router can't talk to the WAN except the VPN handshake, legacy protocols blocked outbound, banIP threat-intel on WAN **and** tunnel, OOM shield. 5-min auto-rollback. |
 | – | `audit.sh` | Read-only report of everything above |
 
 **Before step 07**, add your SSH public key (LuCI → System → Administration → SSH-Keys), or you'll lock yourself out of SSH. LuCI still works with the password.

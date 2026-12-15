@@ -3,12 +3,12 @@
 #
 #   cp settings.example.env settings.env   # fill in your values
 #   ./deploy.sh audit                       # read-only check, changes nothing
-#   ./deploy.sh all                         # 00 01 02 03 04 06 07 08 10
+#   ./deploy.sh all                         # 00 01 02 03 04 06 07 08 10 11
 #   ./deploy.sh 03 08                       # just some steps
 #   ./deploy.sh -n all                      # dry run: show what would run
 #
 # Steps: 00 backup | 01 vpn+killswitch | 02 segmentation | 03 dns+adblock
-#        04 wg-server | 05 phone-qr | 06 duckdns | 07 harden | 08 monitoring | 10 wifi-no-admin
+#        04 wg-server | 05 phone-qr | 06 duckdns | 07 harden | 08 monitoring | 10 wifi-no-admin | 11 lockdown
 #        09 ios-profile | audit
 # 00-backup runs automatically before any step that changes the router.
 # Steps that restart networking (01, 02, 04) run detached on the router, so a
@@ -26,8 +26,8 @@ ROUTER="${ROUTER:-root@192.168.1.1}"
 STEPS=""
 for a in "$@"; do
 	case "$a" in
-		all) STEPS="$STEPS 01 02 03 04 06 07 08 10";;
-		audit|0[0-9]|10) STEPS="$STEPS $a";;
+		all) STEPS="$STEPS 01 02 03 04 06 07 08 10 11";;
+		audit|0[0-9]|10|11) STEPS="$STEPS $a";;
 		*) echo "Unknown step: $a"; exit 1;;
 	esac
 done

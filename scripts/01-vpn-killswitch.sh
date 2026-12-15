@@ -103,6 +103,12 @@ grep -q vpn-watchdog /etc/crontabs/root 2>/dev/null || echo "*/2 * * * * /root/v
 grep -q vpn-watchdog /etc/sysupgrade.conf || echo /root/vpn-watchdog.sh >> /etc/sysupgrade.conf
 /etc/init.d/cron enable; /etc/init.d/cron restart
 
+# keep step 11's router-egress rule pointed at the (possibly new) VPN endpoint
+if uci -q get firewall.o_wan_vpn >/dev/null; then
+	uci set firewall.o_wan_vpn.dest_ip="$VPN_ENDPOINT"; uci set firewall.o_wan_vpn.dest_port="$VPN_PORT"; uci commit firewall
+	uci -q get banip.global >/dev/null && { grep -qxF "$VPN_ENDPOINT" /etc/banip/banip.allowlist 2>/dev/null || echo "$VPN_ENDPOINT" >> /etc/banip/banip.allowlist; }
+fi
+
 say "Applying (network restarts; you may lose connection for ~20 s)"
 /etc/init.d/network reload
 sleep 8

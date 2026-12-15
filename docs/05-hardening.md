@@ -38,7 +38,25 @@ Small routers have no room for an IDS or SIEM agent, and the default log is a 12
 
 Better still, send logs to an always-on host: `uci set system.@system[0].log_ip=<host>`.
 
-**banIP** isn't enabled here: its feeds use too much RAM on 128 MB devices, and with SSH key-only and the admin UI LAN-only, brute force isn't a realistic path.
+## Lockdown (scripts/11-lockdown.sh)
+
+Run it last, from the wired admin computer. Firewall and DHCP changes roll back after 5 minutes unless you confirm with `touch /tmp/lockdown-ok`.
+
+| Direction | Control |
+|---|---|
+| Ingress, internet | WAN input DROP. Only ISP DHCP and the WireGuard port (+ UDP 443 redirect). Stock IPv6, IPsec, ping and IGMP openings disabled. |
+| Ingress, wired LAN | Zone input REJECT. DHCP, DNS and ping for everyone. SSH/HTTP/HTTPS **only** from the admin workstation (IP + MAC, pinned with a DHCP reservation). |
+| Egress, router itself | `wan` zone output REJECT. Only the VPN endpoint (UDP), phone-tunnel replies and DHCP. Updates, NTP and blocklist downloads must go through the tunnel. Verified: `ping -I wan 1.1.1.1` fails. |
+| Egress, all networks | Telnet, SMTP 25, MSRPC, NetBIOS, SMB, TFTP, SNMP, SSDP and memcached are rejected towards the internet. |
+| Egress + ingress, threat intel | banIP with Feodo (botnet C2), Spamhaus DROP (hijacked netblocks) and ET compromised hosts, applied on **`wan` and the VPN interface**. banIP's outbound chain only checks the devices in `ban_dev`, so with the default (WAN only), anything routed into the VPN would be **unchecked**. |
+
+banIP on a 128 MB router:
+
+- While loading, `nft` peaks around 15 MB. With ~17k entries (threatview included), the OOM killer fired during testing. The script uses ~3.3k entries, `ban_splitsize=256`, one core, no log monitor, and a 180 s boot delay so it doesn't load at the same time as the DNS blocklist.
+- `oom-protect` (cron, every 2 min) gives dnsmasq, hostapd, netifd, dropbear, ubusd and odhcpd `oom_score_adj -900`. If memory runs out, a bulk loader is killed instead of DNS (which would take every network offline, because DNS fails closed). **Don't add `procd`**: children inherit the value, which would shield every loader too.
+- ThreatFox and URLhaus need an abuse.ch API key (`ban_authkey`).
+- Outbound hits are logged and appear in `/root/security.log` as `THREAT BLOCKED (outbound, <feed>): SRC=<device> DST=<ip>`. Treat one as an incident: that device tried to reach known-malicious infrastructure.
+- Changed VPN server? Re-run step 01. It updates the router-egress rule and banIP allowlist for the new endpoint.
 
 ## Wi-Fi names
 
