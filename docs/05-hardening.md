@@ -46,7 +46,7 @@ Add `_nomap` to the end of every SSID (e.g. `Home_nomap`). Google excludes those
 
 ## Wi-Fi can't reach the router (scripts/10-wifi-no-admin.sh)
 
-Guest, IoT, TV and the phone tunnel are already limited to DNS/DHCP by their zones. Main Wi-Fi shares `br-lan` with the Ethernet ports, though, so by default a laptop or a compromised phone on Main Wi-Fi can open LuCI and SSH. Step 10 closes that gap. Afterwards, **only wired devices can manage the router**.
+Guest, IoT, TV and the phone tunnel are already limited to DNS/DHCP by their zones. With `SPLIT_MAIN_WIFI=1` (step 02), Main Wi-Fi is its own zone and is already blocked as well. Step 10 adds a second, port-based layer: it also works with `SPLIT_MAIN_WIFI=0`, where Main Wi-Fi shares `br-lan` with the Ethernet ports, and it catches any SSID later attached to `lan` by mistake. Afterwards, **only wired devices can manage the router**.
 
 - A `bridge`-family nftables hook (`/usr/share/nftables.d/ruleset-post/40-wifi-tag.nft`) sees the real ingress port (`phy0-ap0`, ...) and sets mark bit `0x01000000`. pbr uses `0x00ff0000`, so the two don't collide.
 - fw4's input chain (`chain-pre/input/40-wifi-no-admin.nft`) accepts marked traffic only for DHCP (67), DNS (53) and the WireGuard port, and rejects everything else. Forwarded internet traffic isn't affected.

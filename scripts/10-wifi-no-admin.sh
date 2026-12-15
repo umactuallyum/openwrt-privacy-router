@@ -15,17 +15,7 @@ MARK="${WIFI_MARK:-0x01000000}" # pbr uses 0x00ff0000, so this bit is free
 TAG=/usr/share/nftables.d/ruleset-post/40-wifi-tag.nft
 RULES=/usr/share/nftables.d/chain-pre/input/40-wifi-no-admin.nft
 
-say "Refusing to run from a Wi-Fi client (you would lock yourself out)"
-ip_from=$(echo "${SSH_CLIENT:-}" | cut -d' ' -f1)
-if [ -n "$ip_from" ]; then
-	mac=$(ip neigh show "$ip_from" | awk '{for(i=1;i<NF;i++) if($i=="lladdr") print $(i+1)}')
-	port=""
-	for d in /sys/class/net/phy*-ap*; do dev=${d##*/}
-		[ -n "$mac" ] && iw dev "$dev" station get "$mac" >/dev/null 2>&1 && port=$dev
-	done
-	[ -n "$port" ] && { echo "You are connected over Wi-Fi ($port). Run this from a wired device."; exit 1; }
-	echo "Connected from $ip_from (not a Wi-Fi client) - ok"
-fi
+require_wired
 
 say "Installing bridge-family nftables support"
 need_pkgs kmod-nft-bridge

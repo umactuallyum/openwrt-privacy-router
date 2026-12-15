@@ -3,7 +3,9 @@
 #   guest -> internet through the VPN (kill switch), client isolation
 #   iot   -> internet directly through your ISP (VPN bypass), client isolation
 #   tv    -> internet directly through your ISP (VPN bypass)
-# None of them can reach Main LAN or the router's admin page/SSH; they may only
+#   wlan  -> Main Wi-Fi moved off the Ethernet bridge (SPLIT_MAIN_WIFI=1): internet
+#            through the VPN like Main, but no router admin and no access to wired devices
+# None of them can reach the wired LAN or the router's admin page/SSH; they may only
 # use the router for DHCP and DNS.
 # The VPN bypass uses the 'pbr' package (policy-based routing), because the
 # router's main default route points into the VPN tunnel.
@@ -18,10 +20,15 @@ TV_SSID="${TV_SSID:-TV}";           TV_KEY="${TV_KEY:-CHANGE-ME-16+chars-random}
 # WPA3/WPA2 mixed ('sae-mixed') for phones/laptops/TVs; many smart plugs and
 # cameras only do WPA2 ('psk2').
 GUEST_ENC="${GUEST_ENC:-sae-mixed}";  IOT_ENC="${IOT_ENC:-psk2}";  TV_ENC="${TV_ENC:-sae-mixed}"
+# 1 = Main Wi-Fi gets its own subnet (192.168.50.0/24); Ethernet ports stay on 192.168.1.0/24
+# and become the only way to manage the router. Run this step from a WIRED computer.
+SPLIT_MAIN_WIFI="${SPLIT_MAIN_WIFI:-1}"
+WG_PORT="${WG_PORT:-51821}"
 # --------------------------------------------
 
 case "$GUEST_KEY$IOT_KEY$TV_KEY" in *CHANGE-ME*) echo "Set GUEST_KEY, IOT_KEY and TV_KEY in settings.env first."; exit 1;; esac
 
+[ "$SPLIT_MAIN_WIFI" = 1 ] && require_wired
 need_pkgs pbr
 
 uci set wireless.$RADIO.country="$COUNTRY"
@@ -79,6 +86,44 @@ make_net() {
 make_net guest 192.168.10.1 "$GUEST_SSID" "$GUEST_KEY" "$GUEST_ENC" 1 vpn
 make_net iot   192.168.20.1 "$IOT_SSID"   "$IOT_KEY"   "$IOT_ENC"   1 wan
 make_net tv    192.168.30.1 "$TV_SSID"    "$TV_KEY"    "$TV_ENC"    0 wan
+
+if [ "$SPLIT_MAIN_WIFI" = 1 ]; then
+	say "Main Wi-Fi -> own network 'wlan' (192.168.50.0/24, internet via vpn, no router admin)"
+	uci set network.br_wlan=device
+	uci set network.br_wlan.name='br-wlan'
+	uci set network.br_wlan.type='bridge'
+	uci set network.br_wlan.bridge_empty='1'
+	uci set network.wlan=interface
+	uci set network.wlan.proto='static'
+	uci set network.wlan.device='br-wlan'
+	uci set network.wlan.ipaddr='192.168.50.1'
+	uci set network.wlan.netmask='255.255.255.0'
+	for s in $(uci show wireless | grep "=wifi-iface$" | cut -d= -f1); do
+		[ "$(uci -q get "$s.network")" = lan ] && uci set "$s.network=wlan"
+	done
+	uci set dhcp.wlan=dhcp
+	uci set dhcp.wlan.interface='wlan'
+	uci set dhcp.wlan.start='100'
+	uci set dhcp.wlan.limit='150'
+	uci set dhcp.wlan.leasetime='12h'
+	uci set dhcp.wlan.force='1'
+	uci set dhcp.wlan.dhcpv4='server'    # required on current OpenWrt, or dnsmasq serves no range
+	uci set firewall.z_wlan=zone
+	uci set firewall.z_wlan.name='wlan'
+	uci set firewall.z_wlan.network='wlan'
+	uci set firewall.z_wlan.input='REJECT'
+	uci set firewall.z_wlan.output='ACCEPT'
+	uci set firewall.z_wlan.forward='ACCEPT'  # Wi-Fi devices may still see each other (AirPlay etc.)
+	uci set firewall.f_wlan=forwarding
+	uci set firewall.f_wlan.src='wlan'
+	uci set firewall.f_wlan.dest='vpn'
+	uci set firewall.r_wlan=rule
+	uci set firewall.r_wlan.name='wlan-DHCP-DNS-WG'
+	uci set firewall.r_wlan.src='wlan'
+	uci set firewall.r_wlan.proto='tcp udp'
+	uci set firewall.r_wlan.dest_port="53 67 $WG_PORT"
+	uci set firewall.r_wlan.target='ACCEPT'
+fi
 
 say "pbr: send IoT and TV out the WAN instead of the VPN"
 uci set pbr.config.enabled='1'

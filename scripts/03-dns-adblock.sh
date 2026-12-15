@@ -10,7 +10,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/common.sh"
 
 # ------- Settings: set these in settings.env (repo root); defaults below -------
-ZONES="${ZONES:-lan guest iot tv}"     # 'remote' is added later by 04-wg-server.sh
+ZONES="${ZONES:-lan wlan guest iot tv}"     # 'remote' is added later by 04-wg-server.sh
 # Lists. On 128 MB routers keep the total under ~250k entries.
 #  hagezi:pro     balanced ads/trackers/malware (~200k)   <- recommended base
 #  hagezi:pro.plus  more aggressive (~250k+)  | hagezi:light  small (~70k)
@@ -22,6 +22,7 @@ BLOCK_LISTS="${BLOCK_LISTS:-hagezi:pro hagezi:doh hagezi:native.roku hagezi:nati
 
 say "Force all DNS to the router, block DoT/DoQ"
 for z in $ZONES; do
+	[ -n "$(zone_sec "$z")" ] || continue   # zone not created (e.g. SPLIT_MAIN_WIFI=0)
 	uci set firewall.d_$z=redirect
 	uci set firewall.d_$z.name="$z-Force-DNS"
 	uci set firewall.d_$z.src="$z"

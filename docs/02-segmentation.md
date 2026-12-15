@@ -6,7 +6,8 @@ Script: [`scripts/02-segmentation.sh`](../scripts/02-segmentation.sh)
 
 | Network | Bridge | Subnet | Wi-Fi isolation | Internet | Reaches router |
 |---|---|---|---|---|---|
-| Main | br-lan (+ all Ethernet ports) | 192.168.1.0/24 | no | VPN | everything |
+| Wired LAN | br-lan (all Ethernet ports) | 192.168.1.0/24 | no | VPN | everything (admin network) |
+| Main Wi-Fi | br-wlan | 192.168.50.0/24 | no | VPN | DHCP + DNS + WireGuard port only |
 | Guest | br-guest | 192.168.10.0/24 | yes | VPN | DHCP + DNS only |
 | IoT | br-iot | 192.168.20.0/24 | yes | ISP direct | DHCP + DNS only |
 | TV | br-tv | 192.168.30.0/24 | no (casting) | ISP direct | DHCP + DNS only |
@@ -35,3 +36,15 @@ The router's **main** default route points into the VPN. Without policy routing,
 
 Many guides (and this script) put everything on the 2.4 GHz radio because IoT needs it. If your 5 GHz radio is idle, move Main (and TV) to it for much better speed:
 `uci set wireless.default_radio1.network=lan; uci set wireless.default_radio1.ssid=...; uci set wireless.default_radio1.encryption=sae-mixed; uci set wireless.default_radio1.key=...; uci set wireless.default_radio1.disabled=0; uci commit wireless; wifi reload`
+
+## Main Wi-Fi split from the Ethernet ports (SPLIT_MAIN_WIFI=1)
+
+By default OpenWrt bridges Main Wi-Fi and the LAN ports into one network (`br-lan`). Any Wi-Fi device, such as a guest's laptop someone gave the Main password to, or a compromised phone, can then reach every wired PC, NAS and printer, and the router's admin page.
+
+With `SPLIT_MAIN_WIFI=1`, step 02 moves every SSID that was on `lan` to a new bridge `br-wlan`, subnet 192.168.50.0/24 and zone `wlan`:
+
+- **Same controls as Main.** Internet only through the VPN (zone forwards only to `vpn`, so the kill switch applies), forced DNS, DoT/DoH blocking and ad blocking (step 03 includes `wlan`).
+- **Not connected to the wired LAN.** There's no forwarding `wlan ↔ lan` in either direction.
+- **No router admin.** Only DHCP, DNS and the WireGuard port. Manage the router from an Ethernet port. Step 10 adds a second, port-based layer for the same rule.
+- DHCP reservations for Wi-Fi devices must move to 192.168.50.x.
+- Run step 02 from a **wired** computer. Wi-Fi devices drop and reconnect with new addresses.

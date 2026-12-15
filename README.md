@@ -3,7 +3,7 @@
 Turn an OpenWrt router into a privacy gateway:
 
 - **Whole-home VPN with a kill switch.** Every device on the trusted networks goes out through a commercial WireGuard VPN (NordVPN in this guide; any WireGuard provider works). If the tunnel drops, their internet stops instead of leaking.
-- **Network segmentation.** Separate Wi-Fi networks for Main, Guest, IoT and TV, isolated from each other by firewall zones.
+- **Network segmentation.** Wired LAN, Main Wi-Fi, Guest, IoT and TV are separate subnets, isolated from each other by firewall zones. Only wired devices can manage the router.
 - **Selective VPN bypass.** IoT and TV networks skip the VPN, because streaming services and smart devices often block VPN addresses.
 - **Router-wide ad and tracker blocking** for every network, using [adblock-lean](https://github.com/lynxthecat/adblock-lean) with HaGeZi lists.
 - **DNS that can't be bypassed.** Plain DNS is forced to the router. DNS-over-TLS and the well-known DNS-over-HTTPS resolvers are blocked, so devices can't skip the ad blocker.
@@ -16,7 +16,8 @@ Everything here was built and tested on a real router (TP-Link Archer AX21 v4): 
 
 ```
                                    ┌──────────────── Router (OpenWrt) ────────────────┐
- Main LAN  192.168.1.0/24  ──┐     │                                                   │
+ Wired LAN 192.168.1.0/24  ──┐
+ Main WiFi 192.168.50.0/24 ──┤     │                                                   │
  Guest     192.168.10.0/24 ──┼──►  │ zone → vpn ═══ WireGuard (NordVPN) ═══════════════╪══► Internet
  Phone     192.168.40.0/24 ──┘     │  (no route to wan = kill switch)                  │   (VPN exit IP)
    (WireGuard server)              │                                                   │
@@ -29,7 +30,8 @@ Everything here was built and tested on a real router (TP-Link Archer AX21 v4): 
 
 | Network | Subnet | Internet via | Kill switch | Can reach |
 |---|---|---|---|---|
-| Main (Wi-Fi + all Ethernet ports) | 192.168.1.0/24 | VPN | Yes | Everything, router admin |
+| Wired LAN (Ethernet ports) | 192.168.1.0/24 | VPN | Yes | Everything, router admin |
+| Main Wi-Fi (`SPLIT_MAIN_WIFI=1`) | 192.168.50.0/24 | VPN | Yes | Internet + other Main Wi-Fi devices; no router admin, no wired devices |
 | Guest (client isolation) | 192.168.10.0/24 | VPN | Yes | Internet only |
 | IoT (client isolation) | 192.168.20.0/24 | Home ISP | n/a | Internet only |
 | TV | 192.168.30.0/24 | Home ISP | n/a | Internet only |
@@ -47,7 +49,7 @@ All SSIDs default to a `_nomap` suffix (opts out of Google's Wi-Fi location data
 
 ## Quick start (3 commands)
 
-From a Linux, macOS or WSL computer on the router's **Main LAN**:
+From a Linux, macOS or WSL computer **plugged into an Ethernet port** (after step 02, Wi-Fi can't manage the router):
 
 ```sh
 git clone https://github.com/<you>/openwrt-privacy-router.git && cd openwrt-privacy-router

@@ -6,7 +6,7 @@ r "Firmware";   grep DISTRIB_DESCRIPTION /etc/openwrt_release; free | awk 'NR==2
 r "VPN client"; for i in $(wg show interfaces); do echo "$i: $(wg show $i latest-handshakes | awk '{print $2}' | while read t; do [ "$t" -gt 0 ] && echo "$(( $(date +%s) - t ))s since handshake" || echo "no handshake"; done | head -1)"; done
 r "Default route (should be the VPN interface)"; ip route show default
 r "Kill switch: zone forwardings"; for s in $(uci show firewall | grep "=forwarding$" | cut -d= -f1); do echo "$(uci -q get $s.src) -> $(uci -q get $s.dest)"; done
-echo "(lan/guest/remote must ONLY point to vpn; a 'lan -> wan' line means NO kill switch)"
+echo "(lan/wlan/guest/remote must ONLY point to vpn; a 'lan -> wan' line means NO kill switch)"
 r "pbr policies"; for s in $(uci show pbr | grep "=policy$" | cut -d= -f1); do echo "$(uci -q get $s.name): $(uci -q get $s.src_addr)$(uci -q get $s.src_port) -> $(uci -q get $s.interface)"; done
 r "WG server reply rule"; ip rule | grep -i sport || echo "none (only needed with 04-wg-server.sh)"
 r "Open to the internet (input_wan accepts)"; nft list chain inet fw4 input_wan 2>/dev/null | grep accept | sed 's/counter packets [0-9]* bytes [0-9]* //'

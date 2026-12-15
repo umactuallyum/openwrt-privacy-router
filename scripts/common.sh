@@ -24,3 +24,17 @@ add_fwd() {
 }
 # Delete forwarding src->dest if present
 del_fwd() { for s in $(uci show firewall | grep "=forwarding$" | cut -d= -f1); do [ "$(uci -q get $s.src)" = "$1" ] && [ "$(uci -q get $s.dest)" = "$2" ] && uci delete $s; done; true; }
+# Stop if this SSH session comes from a Wi-Fi client (the step would lock it out)
+require_wired() {
+	ip_from=$(echo "${SSH_CLIENT:-}" | cut -d' ' -f1)
+	[ -n "$ip_from" ] || return 0
+	mac=$(ip neigh show "$ip_from" | awk '{for(i=1;i<NF;i++) if($i=="lladdr") print $(i+1)}')
+	[ -n "$mac" ] || return 0
+	for d in /sys/class/net/phy*-ap*; do
+		[ -e "$d" ] || continue
+		if iw dev "${d##*/}" station get "$mac" >/dev/null 2>&1; then
+			echo "You are connected over Wi-Fi (${d##*/}). Run this step from a computer on an Ethernet port."; exit 1
+		fi
+	done
+	echo "Connected from $ip_from (wired) - ok"
+}
