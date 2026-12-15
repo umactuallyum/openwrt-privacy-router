@@ -48,25 +48,39 @@ All SSIDs default to a `_nomap` suffix (opts out of Google's Wi-Fi location data
 - For the phone tunnel: a **real public IPv4** on the router's WAN (not CGNAT), plus a free [DuckDNS](https://www.duckdns.org) name.
 - SSH access to the router (`ssh root@192.168.1.1`) from a computer with `ssh` and `tar`.
 
-## Quick start (3 commands)
+## Quick start
 
-From a Linux, macOS or WSL computer **plugged into an Ethernet port** (after step 02, Wi-Fi can't manage the router):
+From a Linux, macOS or WSL computer **plugged into an Ethernet port** of a freshly installed OpenWrt router:
 
 ```sh
 git clone https://github.com/<you>/openwrt-privacy-router.git && cd openwrt-privacy-router
-cp settings.example.env settings.env && nano settings.env   # VPN keys, Wi-Fi names/passwords, DuckDNS
-./deploy.sh audit        # read-only: shows the router's current state, changes nothing
-./deploy.sh all          # backup + steps 01 02 03 04 06 07 08 10 11
+./setup.sh
 ```
 
-Then, for the phone:
+`setup.sh` asks plain questions, about 3 minutes' worth. Press Enter to accept a default:
 
-```sh
-./deploy.sh 05           # QR code for the WireGuard app (shown only in YOUR terminal)
-./deploy.sh 09           # or: iPhone always-on profile (tunnel everywhere, incl. Wi-Fi Calling)
+| It asks | Notes |
+|---|---|
+| Router address, Wi-Fi country | defaults `192.168.1.1`, `US` |
+| SSH key | creates one and installs it on the router if needed (step 07 turns password logins off) |
+| VPN | **NordVPN**: paste an access token and the keys + nearest server are fetched for you. **Any other provider**: point it at your WireGuard `.conf`. Or type the values in. |
+| Guest / IoT / TV Wi-Fi | names (`_nomap` suffix recommended) and passwords. Press Enter to **generate** strong, TV-remote-friendly passwords. Short passwords are refused or flagged. |
+| Ad blocking level | Standard / Strict / Light, plus telemetry blocks for Apple, Windows, Roku, Amazon, Samsung, LG |
+| Phone VPN (optional) | DuckDNS name + token, iPhone (always-on profile) or Android (QR code) |
+| Lockdown | banIP threat feeds (defaults are sized for 128 MB routers) |
+
+It then writes `settings.env` (`chmod 600`, git-ignored), **validates** it, offers a read-only audit, and deploys:
+
+```text
+backup → VPN + kill switch → segmentation → DNS/ad blocking → phone VPN server → DuckDNS
+→ hardening → monitoring → Wi-Fi-can't-admin → lockdown (auto-confirmed after a fresh SSH login proves you're not locked out)
 ```
 
-`deploy.sh` copies the scripts and your `settings.env` to the router's **RAM** (`/tmp`), runs the steps, then deletes them. `settings.env` is git-ignored; never commit it. A backup (`00-backup.sh`) runs automatically before any step that changes the router. Steps that restart networking run detached on the router, so a dropped SSH session can't leave a half-applied change.
+Then it offers to set up your phone.
+
+Prefer editing by hand? `cp settings.example.env settings.env`, edit, then `./deploy.sh --check && ./deploy.sh all`.
+
+`deploy.sh` copies the scripts and your `settings.env` to the router's **RAM** (`/tmp`), runs the steps, then deletes them. A backup (`00-backup.sh`) runs automatically before any step that changes the router. Steps that restart networking run detached on the router, so a dropped SSH session can't leave a half-applied change. Settings are validated before anything is touched, so placeholders and invalid keys, IPs or passwords stop the run up front.
 
 Run single steps any time: `./deploy.sh 03`, and do a dry run with `./deploy.sh -n all`.
 

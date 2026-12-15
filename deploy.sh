@@ -1,7 +1,9 @@
 #!/bin/sh
 # One-command deploy from your computer (Linux/macOS/WSL) to an OpenWrt router.
 #
-#   cp settings.example.env settings.env   # fill in your values
+#   ./setup.sh                              # guided: asks questions, writes settings.env, deploys
+#   (or) cp settings.example.env settings.env and edit it by hand
+#   ./deploy.sh --check                     # validate settings.env only
 #   ./deploy.sh audit                       # read-only check, changes nothing
 #   ./deploy.sh all                         # 00 01 02 03 04 06 07 08 10 11
 #   ./deploy.sh 03 08                       # just some steps
@@ -19,14 +21,50 @@ cd "$(dirname "$0")"
 DRY=0
 [ "$1" = "-n" ] && { DRY=1; shift; }
 [ $# -gt 0 ] || { sed -n '2,15p' "$0"; exit 1; }
-[ -f settings.env ] || { echo "Missing settings.env:  cp settings.example.env settings.env  (then edit it)"; exit 1; }
+[ -f settings.env ] || { echo "Missing settings.env. Run ./setup.sh (guided) or: cp settings.example.env settings.env"; exit 1; }
 . ./settings.env
 ROUTER="${ROUTER:-root@192.168.1.1}"
+ENABLE_PHONE_VPN="${ENABLE_PHONE_VPN:-1}"
+
+# ---- preflight: catch placeholders and invalid values BEFORE touching the router ----
+ERR=0
+bad() { echo "  ✗ $*"; ERR=1; }
+ipv4() { echo "$1" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; }
+check() {
+	need="$*"
+	has() { case " $need " in *" $1 "*) return 0;; esac; return 1; }
+	if has 01; then
+		case "${VPN_PRIVATE_KEY:-}" in ""|PASTE*) bad "VPN_PRIVATE_KEY not set";; esac
+		case "${VPN_PEER_PUBKEY:-}" in ""|PASTE*) bad "VPN_PEER_PUBKEY not set";; esac
+		ipv4 "${VPN_ENDPOINT:-}" || bad "VPN_ENDPOINT must be an IPv4 address (got '${VPN_ENDPOINT:-}')"
+		echo "${VPN_IF:-x}" | grep -qE '^[a-z][a-z0-9]{0,9}$' || bad "VPN_IF must be short lowercase letters/digits"
+	fi
+	if has 02; then
+		for n in GUEST IOT TV; do
+			k=""; s=""; eval "k=\${${n}_KEY:-}; s=\${${n}_SSID:-}"
+			case "$k" in ""|*CHANGE-ME*) bad "${n}_KEY not set";; *) [ ${#k} -ge 8 ] && [ ${#k} -le 63 ] || bad "${n}_KEY must be 8-63 characters";; esac
+			[ -n "$s" ] && [ ${#s} -le 32 ] || bad "${n}_SSID must be 1-32 characters"
+		done
+	fi
+	if has 06; then
+		case "${DUCK_NAME:-}" in ""|yourname) bad "DUCK_NAME not set";; esac
+		case "${DUCK_TOKEN:-}" in ""|PASTE*) bad "DUCK_TOKEN not set";; esac
+	fi
+	if has 05 || has 09; then
+		case "${ENDPOINT:-}" in ""|yourname*|.duckdns.org) bad "ENDPOINT (DuckDNS name) not set";; esac
+	fi
+	return 0
+}
+if [ "$1" = "--check" ]; then
+	all="01 02 03 07 08 10 11"; [ "$ENABLE_PHONE_VPN" = 1 ] && all="$all 04 05 06 09"
+	check $all
+	[ $ERR = 0 ] && { echo "settings.env looks good."; exit 0; } || exit 1
+fi
 
 STEPS=""
 for a in "$@"; do
 	case "$a" in
-		all) STEPS="$STEPS 01 02 03 04 06 07 08 10 11";;
+		all) if [ "$ENABLE_PHONE_VPN" = 1 ]; then STEPS="$STEPS 01 02 03 04 06 07 08 10 11"; else STEPS="$STEPS 01 02 03 07 08 10 11"; fi;;
 		audit|0[0-9]|10|11) STEPS="$STEPS $a";;
 		*) echo "Unknown step: $a"; exit 1;;
 	esac
@@ -38,6 +76,9 @@ for s in $STEPS; do case "$s" in audit|00) ;; *) needs_backup=1;; esac; done
 file_for() { [ "$1" = audit ] && echo audit.sh || (cd scripts && ls "$1"-*.sh 2>/dev/null | head -1); }
 for s in $STEPS; do [ -n "$(file_for $s)" ] || { echo "No script for step $s"; exit 1; }; done
 
+check $STEPS
+[ $ERR = 0 ] || { echo "Fix settings.env first (or re-run ./setup.sh)."; exit 1; }
+
 echo "Router: $ROUTER"
 echo "Steps:  $(for s in $STEPS; do printf '%s ' "$(file_for $s)"; done)"
 [ $DRY = 1 ] && exit 0
@@ -45,7 +86,7 @@ echo "Steps:  $(for s in $STEPS; do printf '%s ' "$(file_for $s)"; done)"
 CM="$HOME/.ssh/cm-privacy-router-%r@%h:%p"
 SSH="ssh -o ControlMaster=auto -o ControlPath=$CM -o ControlPersist=120 -o ServerAliveInterval=5 -o ServerAliveCountMax=3"
 R=/tmp/privacy-router
-cleanup() { $SSH "$ROUTER" "rm -rf $R" 2>/dev/null || true; }
+cleanup() { $SSH -n "$ROUTER" "rm -rf $R" 2>/dev/null || true; }
 trap cleanup EXIT
 
 echo "==> Copying scripts to $ROUTER:$R (RAM only)"
@@ -55,11 +96,11 @@ run_attached() { $SSH -t "$ROUTER" "cd $R/scripts && sh ./$1"; }
 
 run_detached() {
 	log="$R/$1.log"
-	$SSH "$ROUTER" "cd $R/scripts && ( trap '' HUP; sh ./$1 > $log 2>&1; echo \"__EXIT=\$?\" >> $log ) < /dev/null > /dev/null 2>&1 &"
+	$SSH -n "$ROUTER" "cd $R/scripts && ( trap '' HUP; sh ./$1 > $log 2>&1; echo \"__EXIT=\$?\" >> $log ) < /dev/null > /dev/null 2>&1 &"
 	seen=0; tries=0
 	while :; do
 		sleep 3
-		out=$($SSH "$ROUTER" "cat $log 2>/dev/null" 2>/dev/null) || { tries=$((tries+1)); [ $tries -gt 40 ] && { echo "Lost contact with router for 2 min."; exit 1; }; echo "   (waiting for router...)"; continue; }
+		out=$($SSH -n "$ROUTER" "cat $log 2>/dev/null" 2>/dev/null) || { tries=$((tries+1)); [ $tries -gt 40 ] && { echo "Lost contact with router for 2 min."; exit 1; }; echo "   (waiting for router...)"; continue; }
 		tries=0
 		printf '%s\n' "$out" | tail -n +$((seen+1)) | grep -v '^__EXIT=' || true
 		seen=$(printf '%s\n' "$out" | wc -l)
@@ -75,5 +116,13 @@ for s in $STEPS; do
 		01|02|04) run_detached "$f";;
 		*) run_attached "$f";;
 	esac
+	if [ "$s" = 11 ]; then
+		echo "==> Proving admin access still works with a NEW SSH connection, then confirming"
+		if ssh -n -o ControlPath=none -o ConnectTimeout=10 "$ROUTER" "touch /tmp/lockdown-ok"; then
+			echo "   confirmed - lockdown kept."
+		else
+			echo "   NEW SSH LOGIN FAILED - the lockdown rolls back automatically within 5 minutes."; exit 1
+		fi
+	fi
 done
 echo; echo "Done. Run './deploy.sh audit' any time to re-check."
