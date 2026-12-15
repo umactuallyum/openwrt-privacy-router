@@ -16,7 +16,7 @@ Everything here was built and tested on a real router (TP-Link Archer AX21 v4): 
 
 ```
                                    ┌──────────────── Router (OpenWrt) ────────────────┐
- Wired LAN 192.168.1.0/24  ──┐
+ Wired LAN 192.168.1.0/24  ──┐     │                                                   │
  Main WiFi 192.168.50.0/24 ──┤     │                                                   │
  Guest     192.168.10.0/24 ──┼──►  │ zone → vpn ═══ WireGuard (NordVPN) ═══════════════╪══► Internet
  Phone     192.168.40.0/24 ──┘     │  (no route to wan = kill switch)                  │   (VPN exit IP)
@@ -24,13 +24,14 @@ Everything here was built and tested on a real router (TP-Link Archer AX21 v4): 
  IoT       192.168.20.0/24 ──┐     │                                                   │
  TV        192.168.30.0/24 ──┴──►  │ zone → wan  (pbr policy: bypass VPN) ─────────────╪──► Internet
                                    │                                                   │   (home IP)
- All networks: DNS → dnsmasq on router (forced) → adblock-lean → VPN provider DNS      │
+                                   │ No zone forwards to another zone.                 │
+                                   │ DNS: forced → dnsmasq → adblock-lean → VPN DNS    │
                                    └───────────────────────────────────────────────────┘
 ```
 
 | Network | Subnet | Internet via | Kill switch | Can reach |
 |---|---|---|---|---|
-| Wired LAN (Ethernet ports) | 192.168.1.0/24 | VPN | Yes | Everything, router admin |
+| Wired LAN (Ethernet ports) | 192.168.1.0/24 | VPN | Yes | Internet, other wired devices, router admin |
 | Main Wi-Fi (`SPLIT_MAIN_WIFI=1`) | 192.168.50.0/24 | VPN | Yes | Internet + other Main Wi-Fi devices; no router admin, no wired devices |
 | Guest (client isolation) | 192.168.10.0/24 | VPN | Yes | Internet only |
 | IoT (client isolation) | 192.168.20.0/24 | Home ISP | n/a | Internet only |
@@ -55,7 +56,7 @@ From a Linux, macOS or WSL computer **plugged into an Ethernet port** (after ste
 git clone https://github.com/<you>/openwrt-privacy-router.git && cd openwrt-privacy-router
 cp settings.example.env settings.env && nano settings.env   # VPN keys, Wi-Fi names/passwords, DuckDNS
 ./deploy.sh audit        # read-only: shows the router's current state, changes nothing
-./deploy.sh all          # backup + steps 01 02 03 04 06 07 08
+./deploy.sh all          # backup + steps 01 02 03 04 06 07 08 10
 ```
 
 Then, for the phone:
@@ -99,6 +100,7 @@ Backups contain private keys and passwords. Copy them off the router and delete 
 
 | Doc | What it covers |
 |---|---|
+| [Topology](docs/topology.md) | Diagram of every network, its egress and what it can reach |
 | [01 – VPN + kill switch](docs/01-vpn-killswitch.md) | WireGuard client, why the firewall *is* the kill switch, the watchdog |
 | [02 – Segmentation](docs/02-segmentation.md) | Bridges, Wi-Fi networks, zones, `pbr` bypass for IoT/TV |
 | [03 – DNS, ad and tracker blocking](docs/03-dns-adblock.md) | Forced DNS, DoT/DoH blocking, adblock-lean list choices on low-RAM routers |
