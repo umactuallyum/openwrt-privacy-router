@@ -14,30 +14,32 @@
 # profile's settings (observed: Wi-Fi Calling then bypassed the tunnel).
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/common.sh"
-# ---------------- EDIT THESE ----------------
-ENDPOINT="yourname.duckdns.org"
-WG_PORT="51821"
-PEER_NAME="iphone"
-PEER_IP="192.168.40.3"
-HOME_SSID=""          # optional: tunnel turns OFF on this Wi-Fi (your home network; it's already behind the VPN)
+# ------- Settings: set these in settings.env (repo root); defaults below -------
+ENDPOINT="${ENDPOINT:-yourname.duckdns.org}"
+WG_PORT="${WG_PORT:-51821}"
+IOS_PEER_NAME="${IOS_PEER_NAME:-iphone}"
+IOS_PEER_IP="${IOS_PEER_IP:-192.168.40.3}"
+HOME_SSID="${HOME_SSID:-}"          # optional: tunnel turns OFF on this Wi-Fi (your home network; it's already behind the VPN)
 # --------------------------------------------
-umask 077; cd /root/wg-server
-wg genkey | tee $PEER_NAME.key | wg pubkey > $PEER_NAME.pub; wg genpsk > $PEER_NAME.psk
-for s in $(uci show network | grep "=wireguard_vpnserver$" | cut -d= -f1 | sort -r); do [ "$(uci -q get $s.description)" = "$PEER_NAME" ] && uci delete $s; done
+case "$ENDPOINT" in yourname.*|"") echo "Set DUCK_NAME/ENDPOINT in settings.env first."; exit 1;; esac
+umask 077; cd /root/wg-server || exit 1
+wg genkey | tee $IOS_PEER_NAME.key | wg pubkey > $IOS_PEER_NAME.pub; wg genpsk > $IOS_PEER_NAME.psk
+for s in $(uci show network | grep "=wireguard_vpnserver$" | cut -d= -f1 | sort -r); do [ "$(uci -q get $s.description)" = "$IOS_PEER_NAME" ] && uci delete $s; done
 uci add network wireguard_vpnserver >/dev/null
-uci set network.@wireguard_vpnserver[-1].description="$PEER_NAME"
-uci set network.@wireguard_vpnserver[-1].public_key="$(cat $PEER_NAME.pub)"
-uci set network.@wireguard_vpnserver[-1].preshared_key="$(cat $PEER_NAME.psk)"
-uci add_list network.@wireguard_vpnserver[-1].allowed_ips="$PEER_IP/32"
+uci set network.@wireguard_vpnserver[-1].description="$IOS_PEER_NAME"
+uci set network.@wireguard_vpnserver[-1].public_key="$(cat $IOS_PEER_NAME.pub)"
+uci set network.@wireguard_vpnserver[-1].preshared_key="$(cat $IOS_PEER_NAME.psk)"
+uci add_list network.@wireguard_vpnserver[-1].allowed_ips="$IOS_PEER_IP/32"
 uci commit network; ifup vpnserver
 WGCONF="[Interface]
-PrivateKey = $(cat $PEER_NAME.key)
-Address = $PEER_IP/32
-DNS = ${PEER_IP%.*}.1
+PrivateKey = $(cat $IOS_PEER_NAME.key)
+Address = $IOS_PEER_IP/32
+DNS = ${IOS_PEER_IP%.*}.1
+MTU = 1280
 
 [Peer]
 PublicKey = $(cat server.pub)
-PresharedKey = $(cat $PEER_NAME.psk)
+PresharedKey = $(cat $IOS_PEER_NAME.psk)
 Endpoint = $ENDPOINT:$WG_PORT
 AllowedIPs = 0.0.0.0/0, ::/0
 PersistentKeepalive = 25"
@@ -79,7 +81,7 @@ cat > $OUT <<EOP
   </dict></array>
 </dict></plist>
 EOP
-chmod 644 $OUT; rm -f $PEER_NAME.key
+chmod 644 $OUT; rm -f $IOS_PEER_NAME.key
 echo "On the phone (home Wi-Fi, WireGuard tunnel OFF), open in Safari:"
 echo "  https://192.168.1.1/home-vpn-$TOKEN.mobileconfig"
 echo "Install it, then on the router:  rm $OUT"

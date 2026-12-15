@@ -21,7 +21,8 @@ cat /tmp/sec-auth-now >> "$SEEN"
 rm -f /tmp/sec-auth-now
 
 avail=$(awk '/MemAvailable/{print $2}' /proc/meminfo)
-if [ "$avail" -lt 1500 ]; then
+if [ "$avail" -lt 512 ]; then
 	[ -f /tmp/sec-lowmem ] || { /usr/sbin/seclog "LOW MEMORY: MemAvailable=${avail}kB"; touch /tmp/sec-lowmem; }
-elif [ "$avail" -gt 3000 ]; then rm -f /tmp/sec-lowmem; fi
+elif [ "$avail" -gt 2048 ]; then rm -f /tmp/sec-lowmem; fi
+dmesg 2>/dev/null | grep -i "killed process" | while read -r l; do grep -qxF "$l" /tmp/sec-oom-seen 2>/dev/null || { echo "$l" >> /tmp/sec-oom-seen; /usr/sbin/seclog "OOM KILL: $l"; }; done
 exit 0

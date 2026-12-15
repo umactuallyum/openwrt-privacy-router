@@ -10,7 +10,7 @@ Turn an OpenWrt router into a privacy gateway:
 - **Phone VPN to home.** A WireGuard server on the router lets your phone join the home network from anywhere, over cellular or any Wi-Fi.
 - **Hardening:** SSH by key only, Wi-Fi management frame protection, no open ports except one WireGuard UDP port.
 
-Everything here was built and tested on a real router: a MediaTek MT7621 with 128 MB of RAM and 8 MB of flash, running OpenWrt with `apk` and fw4/nftables. It works on low-end hardware.
+Everything here was built and tested on a real router (TP-Link Archer AX21 v4): a MediaTek MT7621 with 128 MB of RAM and 8 MB of flash, running OpenWrt with `apk` and fw4/nftables. It works on low-end hardware.
 
 ## Architecture
 
@@ -35,39 +35,62 @@ Everything here was built and tested on a real router: a MediaTek MT7621 with 12
 | TV | 192.168.30.0/24 | Home ISP | n/a | Internet only |
 | Phone tunnel (WireGuard server) | 192.168.40.0/24 | VPN | Yes | Internet only, like Guest (optional: admin + Main LAN) |
 
+All SSIDs default to a `_nomap` suffix (opts out of Google's Wi-Fi location database).
+
 ## Requirements
 
 - An OpenWrt router (23.05+ or a snapshot; works with both `opkg` and `apk`) using fw4/nftables.
 - About 4 MB of free flash, and 128 MB of RAM or more.
 - A WireGuard-capable VPN subscription. [docs/01-vpn-killswitch.md](docs/01-vpn-killswitch.md) shows how to get NordVPN's WireGuard keys.
 - For the phone tunnel: a **real public IPv4** on the router's WAN (not CGNAT), plus a free [DuckDNS](https://www.duckdns.org) name.
-- SSH access to the router (`ssh root@192.168.1.1`).
+- SSH access to the router (`ssh root@192.168.1.1`) from a computer with `ssh` and `tar`.
 
-## Quick start
+## Quick start (3 commands)
 
-Run the scripts **on the router**, in order. Each one is safe to read first, and they're meant to be read. Edit the variables at the top of each script before running it.
+From a Linux, macOS or WSL computer on the router's **Main LAN**:
 
 ```sh
-# from your computer
-ssh root@192.168.1.1 mkdir -p /tmp/privacy-router
-scp -O -r scripts files root@192.168.1.1:/tmp/privacy-router/
-ssh root@192.168.1.1
-cd /tmp/privacy-router/scripts
-
-sh 00-backup.sh            # ALWAYS first: backs up /etc/config to /root/backup-<date>
-sh 01-vpn-killswitch.sh    # WireGuard VPN client + kill switch + VPN watchdog
-sh 02-segmentation.sh      # Guest / IoT / TV networks, Wi-Fi, firewall zones, VPN bypass
-sh 03-dns-adblock.sh       # Forced DNS, DoT/DoH blocking, adblock-lean + lists
-sh 04-wg-server.sh         # Phone → home WireGuard server
-sh 05-phone-qr.sh          # Shows the phone config as a QR code (run in YOUR terminal)
-sh 06-ddns-duckdns.sh      # Keeps a DuckDNS name pointed at your home IP
-sh 07-harden.sh            # SSH key-only, Wi-Fi PMF, cleanup
-sh 08-monitoring.sh        # Persistent security log: new devices, auth failures, low RAM, VPN restarts
-sh 09-ios-always-on-profile.sh  # iPhone: always-on, all-traffic tunnel incl. Wi-Fi Calling
-sh audit.sh                # Read-only check of everything above
+git clone https://github.com/<you>/openwrt-privacy-router.git && cd openwrt-privacy-router
+cp settings.example.env settings.env && nano settings.env   # VPN keys, Wi-Fi names/passwords, DuckDNS
+./deploy.sh audit        # read-only: shows the router's current state, changes nothing
+./deploy.sh all          # backup + steps 01 02 03 04 06 07 08
 ```
 
-Before running `07-harden.sh`, add your SSH public key at LuCI → System → Administration → SSH-Keys, or you'll lock yourself out of SSH. LuCI still works with the password.
+Then, for the phone:
+
+```sh
+./deploy.sh 05           # QR code for the WireGuard app (shown only in YOUR terminal)
+./deploy.sh 09           # or: iPhone always-on profile (tunnel everywhere, incl. Wi-Fi Calling)
+```
+
+`deploy.sh` copies the scripts and your `settings.env` to the router's **RAM** (`/tmp`), runs the steps, then deletes them. `settings.env` is git-ignored; never commit it. A backup (`00-backup.sh`) runs automatically before any step that changes the router. Steps that restart networking run detached on the router, so a dropped SSH session can't leave a half-applied change.
+
+Run single steps any time: `./deploy.sh 03`, and do a dry run with `./deploy.sh -n all`.
+
+| Step | Script | What it does |
+|---|---|---|
+| 00 | `00-backup.sh` | Backs up `/etc/config` plus a full sysupgrade archive to `/root/backup-<date>` |
+| 01 | `01-vpn-killswitch.sh` | WireGuard VPN client, kill switch, no ISP DNS, no IPv6, watchdog |
+| 02 | `02-segmentation.sh` | Guest / IoT / TV Wi-Fi + subnets + zones; pbr VPN bypass for IoT/TV |
+| 03 | `03-dns-adblock.sh` | Forced DNS, DoT/DoH blocking, adblock-lean + HaGeZi lists |
+| 04 | `04-wg-server.sh` | Phone → home WireGuard server (isolated like Guest), reply-routing fix, UDP 443 fallback |
+| 05 | `05-phone-qr.sh` | Phone config as a QR code |
+| 06 | `06-ddns-duckdns.sh` | DuckDNS name kept pointed at your **home** IP (not the VPN's) |
+| 07 | `07-harden.sh` | SSH key-only, Wi-Fi PMF, no DHCP hostname to ISP, no UPnP |
+| 08 | `08-monitoring.sh` | Persistent security log: new devices, auth failures, OOM, VPN restarts |
+| 09 | `09-ios-always-on-profile.sh` | iPhone profile: always-on, all traffic, optional home-Wi-Fi exception |
+| – | `audit.sh` | Read-only report of everything above |
+
+**Before step 07**, add your SSH public key (LuCI → System → Administration → SSH-Keys), or you'll lock yourself out of SSH. LuCI still works with the password.
+
+**Prefer doing it by hand?** Every script runs standalone on the router: copy `scripts/`, `files/` and `settings.env` to `/tmp/privacy-router/`, then run `sh scripts/NN-*.sh`.
+
+### Rollback
+
+- One file: `cp /root/backup-<date>/config/<file> /etc/config/ && reload_config`
+- Everything: `sysupgrade -r /root/backup-<date>/full.tar.gz && reboot`
+
+Backups contain private keys and passwords. Copy them off the router and delete them there.
 
 ## Documentation
 

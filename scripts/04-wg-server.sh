@@ -14,11 +14,13 @@
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/common.sh"
 
-# ---------------- EDIT THESE ----------------
-WG_PORT="51821"                 # 51820 is often used by the VPN client already
-WG_NET="192.168.40"             # server = .1, phone = .2
-PEER_NAME="phone"
-ISOLATE="1"                     # 1 = phone gets internet via VPN + DNS only (like Guest); 0 = also router admin + Main LAN
+# ------- Settings: set these in settings.env (repo root); defaults below -------
+WG_PORT="${WG_PORT:-51821}"                 # 51820 is often used by the VPN client already
+WG_NET="${WG_NET:-192.168.40}"             # server = .1, phone = .2
+PEER_NAME="${PEER_NAME:-phone}"
+ISOLATE="${ISOLATE:-1}"          # 1 = phone gets internet via VPN + DNS only (like Guest); 0 = also router admin + Main LAN
+WG_ALT_PORT="${WG_ALT_PORT-443}" # extra UDP port forwarded to WG_PORT for networks that block odd ports (set "" to disable)
+WG_MTU="${WG_MTU:-1280}"         # safe for cellular / IPv6-only carriers
 # --------------------------------------------
 
 say "Packages"
@@ -34,7 +36,7 @@ case "$WANIP" in
 esac
 
 say "Keys (stored in /root/wg-server, root-only)"
-umask 077; mkdir -p /root/wg-server; cd /root/wg-server
+umask 077; mkdir -p /root/wg-server; cd /root/wg-server || exit 1
 [ -f server.key ] || wg genkey | tee server.key | wg pubkey > server.pub
 [ -f $PEER_NAME.key ] || { wg genkey | tee $PEER_NAME.key | wg pubkey > $PEER_NAME.pub; wg genpsk > $PEER_NAME.psk; }
 
@@ -43,8 +45,10 @@ uci set network.vpnserver=interface
 uci set network.vpnserver.proto='wireguard'
 uci set network.vpnserver.private_key="$(cat server.key)"
 uci set network.vpnserver.listen_port="$WG_PORT"
+uci set network.vpnserver.mtu="$WG_MTU"
 uci -q delete network.vpnserver.addresses || true
 uci add_list network.vpnserver.addresses="$WG_NET.1/24"
+uci set network.vpnserver.mtu='1280'   # fits inside the NordVPN tunnel (MTU 1380) and small-MTU networks; keeps Wi-Fi Calling IKE/IPsec packets unfragmented
 for s in $(uci show network | grep "=wireguard_vpnserver$" | cut -d= -f1 | sort -r); do
 	[ "$(uci -q get $s.description)" = "$PEER_NAME" ] && uci delete $s
 done
@@ -76,6 +80,28 @@ uci set firewall.r_wg_server.src='wan'
 uci set firewall.r_wg_server.proto='udp'
 uci set firewall.r_wg_server.dest_port="$WG_PORT"
 uci set firewall.r_wg_server.target='ACCEPT'
+# Also accept the tunnel on UDP 443: many hotel/cafe/work networks block odd UDP ports
+# but allow 443 (QUIC). Redirected to $WG_PORT, so the reply-routing rules still match.
+uci set firewall.d_wg_443=redirect
+uci set firewall.d_wg_443.name='WG-Server-UDP443'
+uci set firewall.d_wg_443.src='wan'
+uci set firewall.d_wg_443.proto='udp'
+uci set firewall.d_wg_443.src_dport='443'
+uci set firewall.d_wg_443.dest_port="$WG_PORT"
+uci set firewall.d_wg_443.target='DNAT'
+uci set firewall.d_wg_443.family='ipv4'
+uci -q delete firewall.d_wg_alt || true
+if [ -n "$WG_ALT_PORT" ]; then
+	# Hotel/airport Wi-Fi often only allows web ports; UDP 443 looks like QUIC (HTTP/3).
+	uci set firewall.d_wg_alt=redirect
+	uci set firewall.d_wg_alt.name="WG-Server-UDP$WG_ALT_PORT"
+	uci set firewall.d_wg_alt.src='wan'
+	uci set firewall.d_wg_alt.proto='udp'
+	uci set firewall.d_wg_alt.src_dport="$WG_ALT_PORT"
+	uci set firewall.d_wg_alt.dest_port="$WG_PORT"
+	uci set firewall.d_wg_alt.target='DNAT'
+	uci set firewall.d_wg_alt.family='ipv4'
+fi
 uci set firewall.d_remote=redirect
 uci set firewall.d_remote.name='remote-Force-DNS'
 uci set firewall.d_remote.src='remote'

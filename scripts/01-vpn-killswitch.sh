@@ -18,19 +18,19 @@
 #   copy PrivateKey/Address/PublicKey/Endpoint/DNS from it.
 . "$(dirname "$0")/common.sh"
 
-# ---------------- EDIT THESE ----------------
-VPN_IF="nordvpn"                       # interface name (keep short, no dashes)
-VPN_PRIVATE_KEY="PASTE_PRIVATE_KEY"
-VPN_ADDRESS="10.5.0.2/16"
-VPN_PEER_PUBKEY="PASTE_SERVER_PUBLIC_KEY"
-VPN_ENDPOINT="SERVER_IP"               # use an IP, not a hostname (DNS isn't up before the tunnel)
-VPN_PORT="51820"
-VPN_DNS1="103.86.96.100"               # NordVPN DNS; reached through the tunnel
-VPN_DNS2="103.86.99.100"
-VPN_MTU="1380"
+# ------- Settings: set these in settings.env (repo root); defaults below -------
+VPN_IF="${VPN_IF:-nordvpn}"                       # interface name (keep short, no dashes)
+VPN_PRIVATE_KEY="${VPN_PRIVATE_KEY:-PASTE_PRIVATE_KEY}"
+VPN_ADDRESS="${VPN_ADDRESS:-10.5.0.2/16}"
+VPN_PEER_PUBKEY="${VPN_PEER_PUBKEY:-PASTE_SERVER_PUBLIC_KEY}"
+VPN_ENDPOINT="${VPN_ENDPOINT:-SERVER_IP}"               # use an IP, not a hostname (DNS isn't up before the tunnel)
+VPN_PORT="${VPN_PORT:-51820}"
+VPN_DNS1="${VPN_DNS1:-103.86.96.100}"               # NordVPN DNS; reached through the tunnel
+VPN_DNS2="${VPN_DNS2:-103.86.99.100}"
+VPN_MTU="${VPN_MTU:-1380}"
 # --------------------------------------------
 
-case "$VPN_PRIVATE_KEY$VPN_PEER_PUBKEY$VPN_ENDPOINT" in *PASTE*|*SERVER_IP*) echo "Edit the variables at the top first."; exit 1;; esac
+case "$VPN_PRIVATE_KEY$VPN_PEER_PUBKEY$VPN_ENDPOINT" in *PASTE*|*SERVER_IP*) echo "Set the VPN values in settings.env first."; exit 1;; esac
 
 say "Packages"
 need_pkgs wireguard-tools kmod-wireguard luci-proto-wireguard
@@ -45,13 +45,13 @@ uci add_list network.$VPN_IF.addresses="$VPN_ADDRESS"
 uci set network.$VPN_IF.mtu="$VPN_MTU"
 uci set network.$VPN_IF.auto='1'
 uci add network wireguard_$VPN_IF >/dev/null
-uci set network.@wireguard_$VPN_IF[-1].description='vpn-provider'
-uci set network.@wireguard_$VPN_IF[-1].public_key="$VPN_PEER_PUBKEY"
-uci set network.@wireguard_$VPN_IF[-1].endpoint_host="$VPN_ENDPOINT"
-uci set network.@wireguard_$VPN_IF[-1].endpoint_port="$VPN_PORT"
-uci add_list network.@wireguard_$VPN_IF[-1].allowed_ips='0.0.0.0/0'
-uci set network.@wireguard_$VPN_IF[-1].route_allowed_ips='1'   # default route via tunnel
-uci set network.@wireguard_$VPN_IF[-1].persistent_keepalive='25'
+uci set network.@wireguard_${VPN_IF}[-1].description='vpn-provider'
+uci set network.@wireguard_${VPN_IF}[-1].public_key="$VPN_PEER_PUBKEY"
+uci set network.@wireguard_${VPN_IF}[-1].endpoint_host="$VPN_ENDPOINT"
+uci set network.@wireguard_${VPN_IF}[-1].endpoint_port="$VPN_PORT"
+uci add_list network.@wireguard_${VPN_IF}[-1].allowed_ips='0.0.0.0/0'
+uci set network.@wireguard_${VPN_IF}[-1].route_allowed_ips='1'   # default route via tunnel
+uci set network.@wireguard_${VPN_IF}[-1].persistent_keepalive='25'
 
 say "No ISP DNS, no IPv6 (prevents DNS and IPv6 leaks)"
 uci set network.wan.peerdns='0'

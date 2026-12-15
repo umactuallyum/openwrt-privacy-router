@@ -1,6 +1,9 @@
 #!/bin/sh
 # Shared helpers. Sourced by the other scripts.
 set -e
+# Load user settings (repo-root settings.env) so scripts need no editing.
+_REPO=$(cd "$(dirname "$0")/.." && pwd)
+if [ -f "$_REPO/settings.env" ]; then . "$_REPO/settings.env"; fi
 pkg_installed() { if command -v apk >/dev/null 2>&1; then apk info -e "$1" >/dev/null 2>&1; else opkg list-installed "$1" 2>/dev/null | grep -q .; fi; }
 pkg_install() {
 	if command -v apk >/dev/null 2>&1; then apk update >/dev/null 2>&1; apk add "$@"

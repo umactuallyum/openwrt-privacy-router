@@ -4,9 +4,9 @@
 # method would register the commercial VPN's IP, because the router's traffic uses the VPN.
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/common.sh"
-# ---------------- EDIT THESE ----------------
-DUCK_NAME="yourname"                 # without .duckdns.org
-DUCK_TOKEN="PASTE-TOKEN-FROM-duckdns.org"
+# ------- Settings: set these in settings.env (repo root); defaults below -------
+DUCK_NAME="${DUCK_NAME:-yourname}"                 # without .duckdns.org
+DUCK_TOKEN="${DUCK_TOKEN:-PASTE-TOKEN-FROM-duckdns.org}"
 # --------------------------------------------
 case "$DUCK_TOKEN" in PASTE*) echo "Set DUCK_NAME and DUCK_TOKEN first."; exit 1;; esac
 need_pkgs ddns-scripts luci-app-ddns ca-bundle

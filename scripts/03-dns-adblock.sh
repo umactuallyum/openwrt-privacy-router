@@ -9,15 +9,15 @@
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/common.sh"
 
-# ---------------- EDIT THESE ----------------
-ZONES="lan guest iot tv"     # 'remote' is added later by 04-wg-server.sh
+# ------- Settings: set these in settings.env (repo root); defaults below -------
+ZONES="${ZONES:-lan guest iot tv}"     # 'remote' is added later by 04-wg-server.sh
 # Lists. On 128 MB routers keep the total under ~250k entries.
 #  hagezi:pro     balanced ads/trackers/malware (~200k)   <- recommended base
 #  hagezi:pro.plus  more aggressive (~250k+)  | hagezi:light  small (~70k)
 #  hagezi:doh     DNS-over-HTTPS resolvers (stops devices bypassing the blocker)
 #  hagezi:native.<vendor>  device telemetry: roku apple winoffice amazon samsung lgwebos xiaomi tiktok
 #  hagezi:tif.mini  threat intel (~125k) - only if you have >=256 MB RAM
-BLOCK_LISTS="hagezi:pro hagezi:doh hagezi:native.roku hagezi:native.apple hagezi:native.winoffice"
+BLOCK_LISTS="${BLOCK_LISTS:-hagezi:pro hagezi:doh hagezi:native.roku hagezi:native.apple hagezi:native.winoffice}"
 # --------------------------------------------
 
 say "Force all DNS to the router, block DoT/DoQ"

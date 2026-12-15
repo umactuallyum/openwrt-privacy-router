@@ -9,18 +9,18 @@
 # router's main default route points into the VPN tunnel.
 . "$(dirname "$0")/common.sh"
 
-# ---------------- EDIT THESE ----------------
-RADIO="radio0"          # radio0 is usually 2.4 GHz (best for IoT); check: uci show wireless | grep band
-COUNTRY="US"
-GUEST_SSID="Guest";     GUEST_KEY="CHANGE-ME-16+chars-random"
-IOT_SSID="IoT";         IOT_KEY="CHANGE-ME-16+chars-random"
-TV_SSID="TV";           TV_KEY="CHANGE-ME-16+chars-random"
+# ------- Settings: set these in settings.env (repo root); defaults below -------
+RADIO="${RADIO:-radio0}"          # radio0 is usually 2.4 GHz (best for IoT); check: uci show wireless | grep band
+COUNTRY="${COUNTRY:-US}"
+GUEST_SSID="${GUEST_SSID:-Guest}";     GUEST_KEY="${GUEST_KEY:-CHANGE-ME-16+chars-random}"
+IOT_SSID="${IOT_SSID:-IoT}";         IOT_KEY="${IOT_KEY:-CHANGE-ME-16+chars-random}"
+TV_SSID="${TV_SSID:-TV}";           TV_KEY="${TV_KEY:-CHANGE-ME-16+chars-random}"
 # WPA3/WPA2 mixed ('sae-mixed') for phones/laptops/TVs; many smart plugs and
 # cameras only do WPA2 ('psk2').
-GUEST_ENC="sae-mixed";  IOT_ENC="psk2";  TV_ENC="sae-mixed"
+GUEST_ENC="${GUEST_ENC:-sae-mixed}";  IOT_ENC="${IOT_ENC:-psk2}";  TV_ENC="${TV_ENC:-sae-mixed}"
 # --------------------------------------------
 
-case "$GUEST_KEY$IOT_KEY$TV_KEY" in *CHANGE-ME*) echo "Set the Wi-Fi passwords at the top first."; exit 1;; esac
+case "$GUEST_KEY$IOT_KEY$TV_KEY" in *CHANGE-ME*) echo "Set GUEST_KEY, IOT_KEY and TV_KEY in settings.env first."; exit 1;; esac
 
 need_pkgs pbr
 

@@ -40,7 +40,15 @@ ip rule add pref 100 ipproto udp sport 51821 lookup 151
 ```
 The rule matches on the **first** route lookup, so the kernel picks the WAN address as source from the start. Priority 100 sits outside pbr's range, so restarting pbr doesn't remove it. The script runs on every WAN `ifup`, every 2 minutes from cron (self-healing), and is listed in `/etc/sysupgrade.conf`. After adding it, clear stale flows: `conntrack -D -p udp --orig-port-dst 51821`.
 
+## Restrictive networks: UDP 443 fallback and MTU
+
+Some hotel, airport and corporate Wi-Fi only allow web ports. By default `04-wg-server.sh` also forwards **UDP 443 → 51821** (`WG_ALT_PORT`). To the network it looks like QUIC/HTTP/3. If the tunnel won't connect somewhere, change the phone's Endpoint port to `443`. The reply-routing rule still matches, because the reply is routed before NAT rewrites the port back.
+
+The server interface uses **MTU 1280** (`WG_MTU`). That avoids fragmentation on cellular and IPv6-only (464XLAT) carriers, which shows up as "connected but pages hang".
+
 ## DuckDNS: why and the gotcha
+
+**Pick a random name** (e.g. `k7qz94xm2p`): anyone who knows it can look up your home IP.
 
 Your ISP can change your home IP. DuckDNS gives it a fixed name (`yourname.duckdns.org`) that the router keeps updated.
 

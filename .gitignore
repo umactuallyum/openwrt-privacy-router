@@ -6,3 +6,4 @@
 backup*/
 *.tar.gz
 secrets.env
+settings.env
