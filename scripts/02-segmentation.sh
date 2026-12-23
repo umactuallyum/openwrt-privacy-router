@@ -34,6 +34,24 @@ need_pkgs pbr
 uci set wireless.$RADIO.country="$COUNTRY"
 uci -q delete wireless.$RADIO.disabled || true
 
+# Main Wi-Fi: set it from MAIN_SSID/MAIN_KEY if given, and never leave it open.
+# (A fresh OpenWrt install ships an "OpenWrt" network with NO password.)
+for s in $(uci show wireless | grep "=wifi-iface$" | cut -d= -f1); do
+	case "$(uci -q get "$s.network")" in lan|wlan) ;; *) continue;; esac
+	dev=$(uci -q get "$s.device" || true)
+	if [ -n "${MAIN_SSID:-}" ] && [ -n "${MAIN_KEY:-}" ]; then
+		say "Main Wi-Fi on $dev: '$MAIN_SSID'"
+		uci set "$s.ssid=$MAIN_SSID"
+		uci set "$s.key=$MAIN_KEY"
+		uci set "$s.encryption=${MAIN_ENC:-sae-mixed}"
+		uci -q delete "$s.disabled" || true
+		[ -n "$dev" ] && { uci set "wireless.$dev.country=$COUNTRY"; uci -q delete "wireless.$dev.disabled" || true; }
+	elif [ "$(uci -q get "$s.encryption" || echo none)" = none ]; then
+		say "Main Wi-Fi '$(uci -q get "$s.ssid" || true)' on $dev has NO password: turning it off. Set MAIN_SSID and MAIN_KEY (./setup.sh) to use it."
+		uci set "$s.disabled=1"
+	fi
+done
+
 # make_net <name> <router-ip> <ssid> <key> <enc> <isolate 0|1> <egress zone: vpn|wan>
 make_net() {
 	n=$1; ip=$2; ssid=$3; key=$4; enc=$5; iso=$6; out=$7

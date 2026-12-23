@@ -2,6 +2,8 @@
 
 Turn an OpenWrt router into a privacy gateway:
 
+> **New to this? Start with [docs/00-start-here.md](docs/00-start-here.md).** It walks you through everything from installing OpenWrt to checking that the VPN works, with no networking knowledge needed. A guided script asks plain questions and does the rest.
+
 - **Whole-home VPN with a kill switch.** Every device on the trusted networks goes out through a commercial WireGuard VPN (NordVPN in this guide; any WireGuard provider works). If the tunnel drops, their internet stops instead of leaking.
 - **Network segmentation.** Wired LAN, Main Wi-Fi, Guest, IoT and TV are separate subnets, isolated from each other by firewall zones. Only wired devices can manage the router.
 - **Selective VPN bypass.** IoT and TV networks skip the VPN, because streaming services and smart devices often block VPN addresses.
@@ -50,12 +52,14 @@ All SSIDs default to a `_nomap` suffix (opts out of Google's Wi-Fi location data
 
 ## Quick start
 
-From a Linux, macOS or WSL computer **plugged into an Ethernet port** of a freshly installed OpenWrt router:
+From a Linux, macOS or Windows (WSL) computer **plugged into a LAN port** of a freshly installed OpenWrt router (first time? follow [Start here](docs/00-start-here.md) instead):
 
 ```sh
-git clone https://github.com/<you>/openwrt-privacy-router.git && cd openwrt-privacy-router
+git clone https://github.com/<owner>/openwrt-privacy-router.git && cd openwrt-privacy-router
 ./setup.sh
 ```
+
+Private copy? Use `gh repo clone <owner>/openwrt-privacy-router`, or *Code → Download ZIP* on GitHub.
 
 `setup.sh` asks plain questions, about 3 minutes' worth. Press Enter to accept a default:
 
@@ -64,6 +68,7 @@ git clone https://github.com/<you>/openwrt-privacy-router.git && cd openwrt-priv
 | Router address, Wi-Fi country | defaults `192.168.1.1`, `US` |
 | SSH key | creates one and installs it on the router if needed (step 07 turns password logins off) |
 | VPN | **NordVPN**: paste an access token and the keys + nearest server are fetched for you. **Any other provider**: point it at your WireGuard `.conf`. Or type the values in. |
+| Main Wi-Fi | kept as it is if it already has a password; on a fresh OpenWrt (no Wi-Fi yet) it asks for a name and password. An open Main network is never switched on. |
 | Guest / IoT / TV Wi-Fi | names (`_nomap` suffix recommended) and passwords. Press Enter to **generate** strong, TV-remote-friendly passwords. Short passwords are refused or flagged. |
 | Ad blocking level | Standard / Strict / Light, plus telemetry blocks for Apple, Windows, Roku, Amazon, Samsung, LG |
 | Phone VPN (optional) | DuckDNS name + token, iPhone (always-on profile) or Android (QR code) |
@@ -96,11 +101,11 @@ Run single steps any time: `./deploy.sh 03`, and do a dry run with `./deploy.sh 
 | 07 | `07-harden.sh` | SSH key-only, Wi-Fi PMF, no DHCP hostname to ISP, no UPnP |
 | 08 | `08-monitoring.sh` | Persistent security log: new devices, auth failures, OOM, VPN restarts |
 | 09 | `09-ios-always-on-profile.sh` | iPhone profile: always-on, all traffic, optional home-Wi-Fi exception |
-| 10 | `10-wifi-no-admin.sh` | No Wi-Fi device (any network, including Main) can reach the router's admin: LuCI, SSH, ping. Only DHCP/DNS/WireGuard. **Run from a wired PC.** |
+| 10 | `10-wifi-no-admin.sh` | No Wi-Fi device (any network, including Main) can reach the router's admin: LuCI, SSH, ping. Only DHCP/DNS, plus the WireGuard port from Main Wi-Fi only. **Run from a wired PC.** |
 | 11 | `11-lockdown.sh` | Ingress/egress lockdown: admin from one workstation only, router can't talk to the WAN except the VPN handshake, legacy protocols blocked outbound, banIP threat-intel on WAN **and** tunnel, OOM shield. 5-min auto-rollback. |
 | – | `audit.sh` | Read-only report of everything above |
 
-**Before step 07**, add your SSH public key (LuCI → System → Administration → SSH-Keys), or you'll lock yourself out of SSH. LuCI still works with the password.
+**SSH key:** step 07 turns password logins off. `setup.sh` installs your key first. If you skip `setup.sh`, add your public key under LuCI → System → Administration → SSH-Keys **before** step 07, or you'll lock yourself out of SSH (LuCI still works with the password).
 
 **Prefer doing it by hand?** Every script runs standalone on the router: copy `scripts/`, `files/` and `settings.env` to `/tmp/privacy-router/`, then run `sh scripts/NN-*.sh`.
 
@@ -115,6 +120,7 @@ Backups contain private keys and passwords. Copy them off the router and delete 
 
 | Doc | What it covers |
 |---|---|
+| **[Start here](docs/00-start-here.md)** | **Beginner walkthrough: install OpenWrt, run setup, connect devices, check it works, recover if locked out** |
 | [Topology](docs/topology.md) | Diagram of every network, its egress and what it can reach |
 | [01 – VPN + kill switch](docs/01-vpn-killswitch.md) | WireGuard client, why the firewall *is* the kill switch, the watchdog |
 | [02 – Segmentation](docs/02-segmentation.md) | Bridges, Wi-Fi networks, zones, `pbr` bypass for IoT/TV |

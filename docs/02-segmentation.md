@@ -37,6 +37,16 @@ The router's **main** default route points into the VPN. Without policy routing,
 Many guides (and this script) put everything on the 2.4 GHz radio because IoT needs it. If your 5 GHz radio is idle, move Main (and TV) to it for much better speed:
 `uci set wireless.default_radio1.network=lan; uci set wireless.default_radio1.ssid=...; uci set wireless.default_radio1.encryption=sae-mixed; uci set wireless.default_radio1.key=...; uci set wireless.default_radio1.disabled=0; uci commit wireless; wifi reload`
 
+## Main Wi-Fi name and password (MAIN_SSID, MAIN_KEY)
+
+A fresh OpenWrt install ships a Main network called `OpenWrt` with **no password**, on radios that are switched off. Step 02 switches radios on, so it first deals with every SSID on `lan`/`wlan`:
+
+- `MAIN_SSID` and `MAIN_KEY` set: each one gets that name and password (`MAIN_ENC`, default `sae-mixed` = WPA2/WPA3) and its radio is enabled.
+- Not set, and the network has a password: left exactly as it is.
+- Not set, and the network has **no** password: it's turned off rather than left open.
+
+`setup.sh` checks the router and only asks for a Main name and password when there isn't a protected one already.
+
 ## Main Wi-Fi split from the Ethernet ports (SPLIT_MAIN_WIFI=1)
 
 By default OpenWrt bridges Main Wi-Fi and the LAN ports into one network (`br-lan`). Any Wi-Fi device, such as a guest's laptop someone gave the Main password to, or a compromised phone, can then reach every wired PC, NAS and printer, and the router's admin page.

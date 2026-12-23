@@ -45,6 +45,10 @@ check() {
 			case "$k" in ""|*CHANGE-ME*) bad "${n}_KEY not set";; *) [ ${#k} -ge 8 ] && [ ${#k} -le 63 ] || bad "${n}_KEY must be 8-63 characters";; esac
 			[ -n "$s" ] && [ ${#s} -le 32 ] || bad "${n}_SSID must be 1-32 characters"
 		done
+		if [ -n "${MAIN_SSID:-}" ]; then
+			k=${MAIN_KEY:-}; [ ${#k} -ge 8 ] && [ ${#k} -le 63 ] || bad "MAIN_KEY must be 8-63 characters"
+			[ ${#MAIN_SSID} -le 32 ] || bad "MAIN_SSID must be 1-32 characters"
+		fi
 	fi
 	if has 06; then
 		case "${DUCK_NAME:-}" in ""|yourname) bad "DUCK_NAME not set";; esac
