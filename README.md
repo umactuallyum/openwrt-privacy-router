@@ -2,6 +2,8 @@
 
 Turn an OpenWrt router into a privacy gateway:
 
+> **Use at your own risk.** These scripts change your router's firewall, Wi-Fi and SSH access, and can lock you out or break your connection. Read the [Disclaimer](#disclaimer) first.
+
 > **New to this? Start with [docs/00-start-here.md](docs/00-start-here.md).** It walks you through everything from installing OpenWrt to checking that the VPN works, with no networking knowledge needed. A guided script asks plain questions and does the rest.
 
 - **Whole-home VPN with a kill switch.** Every device on the trusted networks goes out through a commercial WireGuard VPN (NordVPN in this guide; any WireGuard provider works). If the tunnel drops, their internet stops instead of leaking.
@@ -135,6 +137,14 @@ Backups contain private keys and passwords. Copy them off the router and delete 
 - **It doesn't encrypt the cable or Wi-Fi between your device and the router beyond normal Wi-Fi WPA2/WPA3.** The VPN starts *at the router*. A Wireshark capture on your PC's Ethernet port shows plain DNS lookups going to the router. That's expected. See [06-verify](docs/06-verify.md).
 - IoT and TV traffic leaves with your **real home IP**. That's the whole point of the bypass, so keep their Wi-Fi passwords strong.
 - DNS-based blocking can't remove ads served from the same domain as the content, such as YouTube video ads.
+
+## Disclaimer
+
+- **No warranty.** This project is provided "as is", without warranty of any kind (see [LICENSE](LICENSE)). You are responsible for what you run on your router. The authors aren't liable for lockouts, bricked devices, lost data, downtime, traffic leaks or any other damage.
+- **No guarantee of privacy, anonymity or security.** A VPN moves trust from your ISP to your VPN provider; it doesn't make you anonymous. Leaks can still happen through misconfiguration, bugs or updates. IoT and TV traffic bypasses the VPN by design. Test your own setup ([06-verify](docs/06-verify.md)) and don't rely on this project where your safety depends on it.
+- **Tested on one router model.** Other hardware or OpenWrt versions may behave differently. Back up first and know how to use failsafe mode.
+- **Only use it on equipment and networks you own or have permission to manage**, and follow your local laws, your ISP's terms and your VPN provider's terms.
+- **Not affiliated.** This is an independent project, not affiliated with or endorsed by OpenWrt, NordVPN, TP-Link, DuckDNS, WireGuard, HaGeZi, adblock-lean or any other project or company named here. Names and trademarks belong to their owners.
 
 ## License
 
