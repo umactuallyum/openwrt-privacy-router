@@ -105,6 +105,7 @@ Run single steps any time: `./deploy.sh 03`, and do a dry run with `./deploy.sh 
 | 09 | `09-ios-always-on-profile.sh` | iPhone profile: always-on, all traffic, optional home-Wi-Fi exception |
 | 10 | `10-wifi-no-admin.sh` | No Wi-Fi device (any network, including Main) can reach the router's admin: LuCI, SSH, ping. Only DHCP/DNS, plus the WireGuard port from Main Wi-Fi only. **Run from a wired PC.** |
 | 11 | `11-lockdown.sh` | Ingress/egress lockdown: admin from one workstation only, router can't talk to the WAN except the VPN handshake, legacy protocols blocked outbound, banIP threat-intel on WAN **and** tunnel, OOM shield. 5-min auto-rollback. |
+| – | `device-login.sh` | List, add or remove a device's own WireGuard login (second phone, tablet, travel router, lost phone) |
 | – | `audit.sh` | Read-only report of everything above |
 
 **SSH key:** step 07 turns password logins off. `setup.sh` installs your key first. If you skip `setup.sh`, add your public key under LuCI → System → Administration → SSH-Keys **before** step 07, or you'll lock yourself out of SSH (LuCI still works with the password).

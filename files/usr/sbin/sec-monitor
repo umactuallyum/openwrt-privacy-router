@@ -13,17 +13,30 @@ while read -r exp mac ip name rest; do
 	/usr/sbin/seclog "NEW DEVICE mac=$mac ip=$ip name=$name net=$net"
 done < /tmp/dhcp.leases
 
+# Match on the program tag, so seclog's own "security: AUTH FAILURE: ..." lines never count.
+# "Exit before auth from <ip:port>: Exited normally" is skipped: the client hung up without
+# offering a username. An attempted login says "(user 'x', N fails)" there and is kept.
 SEEN=/tmp/sec-auth-seen
-touch "$SEEN"
-logread 2>/dev/null | grep -E "dropbear.*(Bad password|[Ff]ailed|nonexistent|Exit before auth)|luci: failed login" > /tmp/sec-auth-now
-grep -vxF -f "$SEEN" /tmp/sec-auth-now 2>/dev/null | while read -r line; do /usr/sbin/seclog "AUTH FAILURE: $line"; done
-cat /tmp/sec-auth-now >> "$SEEN"
-rm -f /tmp/sec-auth-now
+NOW=/tmp/sec-auth-now
+# Never leave this empty: busybox "grep -v -f <empty file>" prints nothing, hiding real failures.
+[ -s "$SEEN" ] || echo "#" > "$SEEN"
+HDR='^[A-Z][a-z]+ [A-Z][a-z]+ +[0-9]+ [0-9:]+ [0-9]+ [a-z0-9]+\.[a-z]+'
+logread 2>/dev/null |
+	grep -E "$HDR (dropbear\[[0-9]+\]: .*(Bad password|[Ff]ailed|nonexistent|Exit before auth)|[^ ]+: luci: failed login)" |
+	grep -vE 'Exit before auth from <[^>]*>: Exited normally$' > "$NOW"
+grep -vxF -f "$SEEN" "$NOW" 2>/dev/null | while read -r line; do /usr/sbin/seclog "AUTH FAILURE: $line"; done
+# Replace, don't append: /tmp is RAM, and lines that left the log buffer can't come back.
+mv "$NOW" "$SEEN"
 
-avail=$(awk '/MemAvailable/{print $2}' /proc/meminfo)
-if [ "$avail" -lt 512 ]; then
-	[ -f /tmp/sec-lowmem ] || { /usr/sbin/seclog "LOW MEMORY: MemAvailable=${avail}kB"; touch /tmp/sec-lowmem; }
-elif [ "$avail" -gt 2048 ]; then rm -f /tmp/sec-lowmem; fi
+# Headroom = free + file cache above the kernel's reserve (min_free_kbytes). MemAvailable is
+# no use here: it subtracts the raised reserve and reads 0 with ~18 MB free.
+# Alert under 4 MB; re-arm only above 8 MB and 6 h after the last alert.
+LOW=/tmp/sec-lowmem-headroom
+read -r reserve < /proc/sys/vm/min_free_kbytes
+headroom=$(awk -v r="$reserve" '/^(MemFree|Cached):/{t+=$2} /^Shmem:/{t-=$2} END{print t-r}' /proc/meminfo)
+if [ "$headroom" -lt 4096 ]; then
+	[ -f "$LOW" ] || { /usr/sbin/seclog "LOW MEMORY: headroom=${headroom}kB above ${reserve}kB reserve"; touch "$LOW"; }
+elif [ "$headroom" -gt 8192 ] && [ -f "$LOW" ] && [ $(($(date +%s) - $(date -r "$LOW" +%s))) -ge 21600 ]; then rm -f "$LOW"; fi
 dmesg 2>/dev/null | grep -i "killed process" | while read -r l; do grep -qxF "$l" /tmp/sec-oom-seen 2>/dev/null || { echo "$l" >> /tmp/sec-oom-seen; /usr/sbin/seclog "OOM KILL: $l"; }; done
 
 # banIP: a device tried to reach a known C2 / hijacked / compromised address   SI-4 / IR-4

@@ -84,6 +84,33 @@ Caveats:
 - AirDrop, CarPlay and other device-to-device links stay local (`ExcludeDeviceCommunication` is left at the iOS default).
 - This needs the 99-priority rule in `99-wgserver-wan`, because the always-on tunnel also connects while you're at home.
 
-## Lost phone
+## More devices: one login each
 
-Remove its peer: `uci delete network.@wireguard_vpnserver[N]; uci commit network; ifup vpnserver`.
+Never share one login between two devices: they keep knocking each other offline. [`device-login.sh`](../scripts/device-login.sh) adds a login from the device's **public** key, so its private key never leaves it. Nobody else is disconnected.
+
+```sh
+ssh root@192.168.1.1 'sh -s list' < scripts/device-login.sh
+ssh root@192.168.1.1 'sh -s add tablet 192.168.40.7 PUBLIC_KEY' < scripts/device-login.sh
+```
+
+## Travel router
+
+A phone's own VPN can leak: iOS may send some Apple traffic outside it, and nothing protects you if it's switched off. A small travel router between your devices and a hotspot fixes both, because it forwards only into the tunnel:
+
+```
+your devices ))) travel router ══ WireGuard ══> hotspot phone → carrier → home router → commercial VPN
+```
+
+Give it its own login as above. Three things that cost us time:
+
+- **Don't name its WireGuard interface `home`.** `ip link show home` reports success even when no such device exists, so netifd never creates it and logs `Cannot find device "home"`. Any other name, such as `wghome`, works.
+- **Allow only WireGuard, DHCP, NTP and the one DNS lookup of your home name** out of the hotspot side. NTP matters: a Raspberry Pi has no clock battery, and WireGuard rejects handshakes from the past.
+- **Keep its Ethernet port off your home network** if it runs its own DHCP server.
+
+## Lost or replaced device
+
+```sh
+ssh root@192.168.1.1 'sh -s remove phone' < scripts/device-login.sh
+```
+
+Do this after wiping or replacing a phone too: the old key keeps working until you remove it.
